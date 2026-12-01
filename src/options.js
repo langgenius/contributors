@@ -1,0 +1,20 @@
+export const partLabels = { hair: 'Hair', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', ears: 'Ears', body: 'Body', arms: 'Arms', shoes: 'Feet', extras: 'Accessories' }
+
+export const styles = {
+  hair: ['Side part', 'Curls', 'Quiff', 'Bob', 'Top knot'],
+  eyes: ['Bean', 'Round', 'Easygoing', 'Smiling', 'Raised brow'],
+  nose: ['Button', 'Rounded', 'Long', 'Low bridge', 'Pointed'],
+  mouth: ['Grin', 'Big smile', 'Surprised', 'Smirk', 'Laugh'],
+  ears: ['Classic', 'Round', 'Tall', 'Wide', 'Studs'],
+  body: ['T-shirt', 'Hoodie', 'Jacket', 'Striped tee', 'Overalls'],
+  arms: ['Relaxed', 'Wide stance', 'Hands forward', 'Half raised', 'Swept back'],
+  shoes: ['Sneakers', 'Boots', 'Skate shoes', 'Slip-ons', 'Clogs'],
+  extras: ['None', 'Glasses', 'Headband', 'Bow', 'Headphones', 'Satchel']
+}
+
+export const paletteLabels = { skin: 'Skin', dye: 'Hair color', outfit: 'Outfit' }
+export const colors = {
+  skin: ['Ivory', 'Peach', 'Tan', 'Copper', 'Umber', 'Rose'],
+  dye: ['Ink', 'Chestnut', 'Auburn', 'Lilac', 'Midnight', 'Ginger'],
+  outfit: ['Dify blue', 'Raspberry', 'Iris', 'Pine', 'Amber', 'Chalk', 'Graphite', 'Coral']
+}
