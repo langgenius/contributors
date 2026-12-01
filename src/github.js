@@ -1,0 +1,81 @@
+export const loginPattern = /^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i
+export const repositoryPattern = /^[a-z0-9_.-]+\/[a-z0-9_.-]+$/i
+
+export function normalizeLogin(value) {
+  const typed = value.trim().replace(/^@/, '')
+  return loginPattern.test(typed) && !typed.includes('--') ? typed : ''
+}
+
+export function findLink(header, relation) {
+  for (const link of (header || '').split(',')) {
+    const match = link.match(/<([^>]+)>;\s*rel="([^"]+)"/)
+    if (match?.[2] === relation) return match[1]
+  }
+  return null
+}
+
+export function eventFromIssue(issue) {
+  return {
+    kind: issue.pull_request ? 'pull' : 'issue',
+    title: issue.title,
+    date: issue.created_at,
+    ref: String(issue.number)
+  }
+}
+
+export function eventFromCommit(result) {
+  return {
+    kind: 'commit',
+    title: result.commit.message.split('\n')[0],
+    date: result.commit.author.date,
+    ref: result.sha
+  }
+}
+
+export function firstEvent(...events) {
+  return events.filter(Boolean).sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.ref.localeCompare(b.ref))[0] || null
+}
+
+export function contributionUrl(repository, event) {
+  const directories = { commit: 'commit', issue: 'issues', pull: 'pull' }
+  return `https://github.com/${repository}/${directories[event.kind]}/${event.ref}`
+}
+
+async function github(path, signal) {
+  const url = new URL(path, 'https://api.github.com')
+  if (url.origin !== 'https://api.github.com') throw new Error('github')
+  const response = await fetch(url, {
+    headers: { Accept: 'application/vnd.github+json' },
+    signal
+  })
+  if (response.status === 404) throw new Error('notfound')
+  if (response.status === 429 || response.status === 403) throw new Error('limit')
+  if (!response.ok) throw new Error('github')
+  return { body: await response.json(), links: response.headers.get('link') }
+}
+
+async function findFirstCommit(repository, login, signal) {
+  const query = new URLSearchParams({ author: login, per_page: '100' })
+  const first = await github(`/repos/${repository}/commits?${query}`, signal)
+  const lastPage = findLink(first.links, 'last')
+  const page = lastPage ? await github(lastPage, signal) : first
+  return firstEvent(...page.body.filter(commit => commit.author?.login.toLowerCase() === login.toLowerCase()).map(eventFromCommit))
+}
+
+export async function lookup(login, repository, index, signal) {
+  const key = login.toLowerCase()
+  const cached = index?.contributors?.[key]
+  if (cached) return cached
+  const { body: user } = await github(`/users/${encodeURIComponent(login)}`, signal)
+  const canonical = user.login
+  if (index?.contributors?.[canonical.toLowerCase()]) return index.contributors[canonical.toLowerCase()]
+  const query = new URLSearchParams({ q: `repo:${repository} author:${canonical}`, sort: 'created', order: 'asc', per_page: '1' })
+  const [issues, commit] = await Promise.all([
+    github(`/search/issues?${query}`, signal),
+    findFirstCommit(repository, canonical, signal)
+  ])
+  if (issues.body.incomplete_results) throw new Error('github')
+  const issue = issues.body.items[0] ? eventFromIssue(issues.body.items[0]) : null
+  const event = firstEvent(issue, commit)
+  return event ? { login: canonical, ...event } : null
+}
