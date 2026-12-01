@@ -53,6 +53,38 @@ export function createStudio(node) {
       turntable.add(makeFigure(figure))
       render()
     },
+    async png() {
+      const savedSize = renderer.getSize(new T.Vector2())
+      const savedRatio = renderer.getPixelRatio()
+      const savedAspect = camera.aspect
+      const savedZ = camera.position.z
+      const size = 1080
+      const image = document.createElement('canvas')
+      image.width = image.height = size
+      const context = image.getContext('2d')
+      const sky = context.createRadialGradient(size * 0.5, size * 0.38, 0, size * 0.5, size * 0.50, size * 0.78)
+      sky.addColorStop(0, '#f8f5ff')
+      sky.addColorStop(1, '#c5d0ff')
+      context.fillStyle = sky
+      context.fillRect(0, 0, size, size)
+      try {
+        renderer.setPixelRatio(1)
+        renderer.setSize(size, size, false)
+        camera.aspect = 1
+        camera.position.z = 7.9
+        camera.updateProjectionMatrix()
+        render()
+        context.drawImage(canvas, 0, 0)
+      } finally {
+        camera.aspect = savedAspect
+        camera.position.z = savedZ
+        camera.updateProjectionMatrix()
+        renderer.setPixelRatio(savedRatio)
+        renderer.setSize(savedSize.x, savedSize.y, false)
+        render()
+      }
+      return new Promise((resolve, reject) => image.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG could not be created')), 'image/png'))
+    },
     rotate,
     reset() {
       turntable.rotation.y = -0.18

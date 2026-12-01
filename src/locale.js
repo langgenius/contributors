@@ -1,0 +1,102 @@
+import { colors, paletteLabels, partLabels, styles } from './options.js'
+
+const english = {
+  brand: 'Contributor Plaza', studioNav: 'Studio', plazaNav: 'Plaza', nav: 'Main', language: 'Language',
+  heroEyebrow: 'DIFY OPEN SOURCE', heroLine1: 'Open source.', heroLine2: 'Many faces.',
+  intro: 'Find your first contribution to Dify. Make a little figure to mark the occasion.',
+  username: 'Your GitHub username', placeholder: 'e.g. octocat', find: 'Find my first',
+  plaza: 'The plaza', crowdImage: 'A plaza filled with colorful 3D figures',
+  demoCount: n => `${n} sample figures`, claims: n => `${n} public ${n === 1 ? 'claim' : 'claims'}`,
+  webgl: 'The 3D preview needs WebGL.', studio: 'The studio', studioTitle: 'Make it yours.',
+  studioIntro: 'Pick a look, give it a spin, and take your place in the plaza.',
+  preview: 'Figurine preview', left: 'Turn left', right: 'Turn right', drag: 'Drag to spin',
+  build: 'Build your figure', shuffle: 'Shuffle', reset: 'Reset', figureParts: 'Figure parts',
+  stylesHeading: part => `${part} styles`, join: 'Join the plaza', roster: 'Who’s here?',
+  emptyRoster: 'The sample crowd is here. There are no public claims yet.', thisVisit: 'this visit',
+  badLogin: 'Enter a valid GitHub username.', looking: 'Looking up your first contribution…',
+  noContribution: login => `No public contributions found for @${login}.`,
+  notfound: 'GitHub couldn’t find that account.', limit: 'GitHub is limiting requests. Try again in a few minutes.',
+  github: 'GitHub couldn’t be reached. Try again in a moment.', first: 'First contribution',
+  issue: 'Issue', pull: 'Pull request', commit: 'Commit', start: 'Make my figure',
+  lookupToJoin: 'Find your first contribution to join the plaza.', joined: 'Your figure is in the plaza for this visit.',
+  share: 'Share on X', copy: 'Copy link', copied: 'Figure link copied.', copyFailed: 'Copy this figure link.',
+  png: 'Save PNG', stl: 'Export STL', exportTitle: 'Take it with you',
+  exportHelp: 'The STL is an 80 mm, single-color figure for a 3D slicer.',
+  exporting: 'Preparing your STL…', exported: 'Your STL was downloaded.', exportError: 'The export didn’t finish. Try again.',
+  shareText: login => login ? 'I made a figure for my first Dify contribution. Find me in the Contributor Plaza.' : 'I made a figure in the Dify Contributor Plaza.',
+  partLabels, styles, paletteLabels, colors
+}
+
+const chinese = {
+  brand: '贡献者广场', studioNav: '工作室', plazaNav: '广场', nav: '主导航', language: '语言',
+  heroEyebrow: 'DIFY 开源社区', heroLine1: '开源这件事，', heroLine2: '有你有我。',
+  intro: '找找你第一次给 Dify 做了什么，再捏个小人留作纪念。',
+  username: '你的 GitHub 用户名', placeholder: '比如 octocat', find: '找我的首次贡献',
+  plaza: '贡献者广场', crowdImage: '广场上聚着一群色彩各异的 3D 小人',
+  demoCount: n => `${n} 个示例小人`, claims: n => `${n} 人已公开领取`,
+  webgl: '浏览器需要支持 WebGL 才能预览 3D 小人。', studio: '捏人工作室', studioTitle: '捏个你自己。',
+  studioIntro: '选个造型，转一圈看看，再让小人去广场集合。',
+  preview: '小人预览', left: '向左转', right: '向右转', drag: '拖动旋转',
+  build: '选个造型', shuffle: '随机搭配', reset: '重置', figureParts: '小人部件',
+  stylesHeading: part => `选择${part}`, join: '加入广场', roster: '谁在广场？',
+  emptyRoster: '示例小人已经到场，还没有人公开领取。', thisVisit: '本次访问',
+  badLogin: '请输入有效的 GitHub 用户名。', looking: '正在查找首次贡献…',
+  noContribution: login => `没找到 @${login} 的公开贡献。`,
+  notfound: 'GitHub 上找不到这个账号。', limit: 'GitHub 请求太频繁，过几分钟再试。',
+  github: '暂时连不上 GitHub，请稍后再试。', first: '首次贡献',
+  issue: '议题', pull: '拉取请求', commit: '提交', start: '去捏我的小人',
+  lookupToJoin: '先找到你的首次贡献，就能把小人放进广场。', joined: '小人已经到广场了，本次访问期间都能看到。',
+  share: '分享到 X', copy: '复制链接', copied: '小人链接已复制。', copyFailed: '请手动复制小人链接。',
+  png: '保存 PNG', stl: '导出 STL', exportTitle: '把小人带走',
+  exportHelp: 'STL 是 80 毫米高的单色模型，可导入 3D 打印切片软件。',
+  exporting: '正在生成 STL…', exported: 'STL 已下载。', exportError: '导出失败，请再试一次。',
+  shareText: login => login ? '我给第一次贡献 Dify 捏了个小人。来贡献者广场找我！' : '我在 Dify 贡献者广场捏了个小人。',
+  partLabels: { hair: '发型', eyes: '眼睛', nose: '鼻子', mouth: '嘴巴', ears: '耳朵', body: '身体', arms: '手臂', shoes: '脚部', extras: '配饰' },
+  styles: {
+    hair: ['侧分', '卷发', '翘刘海', '波波头', '丸子头'], eyes: ['豆豆眼', '圆眼', '眯眯眼', '笑眼', '挑眉'],
+    nose: ['纽扣鼻', '圆鼻', '长鼻', '低鼻梁', '尖鼻'], mouth: ['微笑', '露齿笑', '惊讶', '歪嘴笑', '大笑'],
+    ears: ['经典', '圆耳', '高耳', '宽耳', '耳钉'], body: ['T 恤', '连帽衫', '夹克', '条纹衫', '背带裤'],
+    arms: ['自然垂下', '向外张开', '向前伸', '微抬', '向后摆'], shoes: ['运动鞋', '靴子', '滑板鞋', '一脚蹬', '木屐鞋'],
+    extras: ['无', '眼镜', '发带', '蝴蝶结', '耳机', '斜挎包']
+  },
+  paletteLabels: { skin: '肤色', dye: '发色', outfit: '衣服' },
+  colors: { skin: ['象牙白', '蜜桃', '小麦', '赤铜', '深棕', '玫瑰粉'], dye: ['墨黑', '栗棕', '红棕', '丁香紫', '深蓝', '姜黄'], outfit: ['Dify 蓝', '覆盆子红', '鸢尾紫', '松绿', '琥珀', '粉笔白', '石墨灰', '珊瑚红'] }
+}
+
+const japanese = {
+  brand: 'コントリビューター広場', studioNav: 'スタジオ', plazaNav: '広場', nav: 'メインメニュー', language: '言語',
+  heroEyebrow: 'DIFY オープンソース', heroLine1: 'みんなでつくる。', heroLine2: '顔もいろいろ。',
+  intro: 'Dify への最初のコントリビューションを探して、記念のフィギュアを作ろう。',
+  username: 'GitHub ユーザー名', placeholder: '例：octocat', find: '最初の貢献を探す',
+  plaza: 'コントリビューター広場', crowdImage: '色とりどりの 3D フィギュアが集まる広場',
+  demoCount: n => `サンプル ${n} 体`, claims: n => `公開済み ${n} 体`,
+  webgl: '3D プレビューには WebGL に対応したブラウザーが必要です。', studio: 'フィギュアスタジオ', studioTitle: '自分らしい一体を。',
+  studioIntro: 'パーツを選んで、ぐるっと眺めて、広場に並べよう。',
+  preview: 'フィギュアプレビュー', left: '左に回す', right: '右に回す', drag: 'ドラッグで回転',
+  build: 'フィギュアを作る', shuffle: 'おまかせ', reset: 'リセット', figureParts: 'フィギュアのパーツ',
+  stylesHeading: part => `${part}を選ぶ`, join: '広場に並べる', roster: '広場にいるのは？',
+  emptyRoster: 'サンプルのフィギュアが並んでいます。公開されたフィギュアはまだありません。', thisVisit: '今回の訪問のみ',
+  badLogin: '有効な GitHub ユーザー名を入力してください。', looking: '最初の貢献を探しています…',
+  noContribution: login => `@${login} の公開コントリビューションは見つかりませんでした。`,
+  notfound: 'GitHub でそのアカウントは見つかりませんでした。', limit: 'GitHub の利用制限に達しました。数分後にお試しください。',
+  github: 'GitHub に接続できませんでした。少し待ってからお試しください。', first: '最初のコントリビューション',
+  issue: 'Issue', pull: 'プルリクエスト', commit: 'コミット', start: 'フィギュアを作る',
+  lookupToJoin: '広場に並べるには、まず最初の貢献を探してください。', joined: 'フィギュアを広場に並べました。このページを開いている間だけ表示されます。',
+  share: 'X でシェア', copy: 'リンクをコピー', copied: 'フィギュアのリンクをコピーしました。', copyFailed: 'フィギュアのリンクを手動でコピーしてください。',
+  png: 'PNG を保存', stl: 'STL を書き出す', exportTitle: 'フィギュアを持ち帰る',
+  exportHelp: 'STL は高さ 80 mm の単色モデルです。3D プリンター用のスライサーで開けます。',
+  exporting: 'STL を作成しています…', exported: 'STL をダウンロードしました。', exportError: '書き出せませんでした。もう一度お試しください。',
+  shareText: login => login ? 'Dify への初コントリビューションを記念して、フィギュアを作りました。広場で探してみてください！' : 'Dify のコントリビューター広場でフィギュアを作りました。',
+  partLabels: { hair: '髪型', eyes: '目', nose: '鼻', mouth: '口', ears: '耳', body: '体', arms: '腕', shoes: '足元', extras: '小物' },
+  styles: {
+    hair: ['横分け', 'カール', '立ち上げ前髪', 'ボブ', 'お団子'], eyes: ['豆粒の目', 'まん丸', '細目', '笑い目', '上がり眉'],
+    nose: ['ボタン鼻', '丸い鼻', '長い鼻', '低い鼻筋', 'とがり鼻'], mouth: ['にっこり', '歯を見せて', 'びっくり', '片口笑い', '大笑い'],
+    ears: ['ベーシック', '丸耳', '縦長', '横広', 'ピアス'], body: ['T シャツ', 'パーカー', 'ジャケット', 'ボーダー', 'オーバーオール'],
+    arms: ['自然に下ろす', '広げる', '前に出す', '少し上げる', '後ろに引く'], shoes: ['スニーカー', 'ブーツ', 'スケートシューズ', 'スリッポン', 'クロッグ'],
+    extras: ['なし', '眼鏡', 'ヘアバンド', 'リボン', 'ヘッドホン', 'ショルダーバッグ']
+  },
+  paletteLabels: { skin: '肌の色', dye: '髪の色', outfit: '服の色' },
+  colors: { skin: ['アイボリー', 'ピーチ', '小麦色', 'コッパー', 'アンバー', 'ローズ'], dye: ['インク', '栗色', '赤茶', 'ライラック', 'ミッドナイト', 'ジンジャー'], outfit: ['Dify ブルー', 'ラズベリー', 'アイリス', 'パイングリーン', '琥珀', 'チョーク', 'グラファイト', 'コーラル'] }
+}
+
+export const messages = { en: english, 'zh-CN': chinese, ja: japanese }

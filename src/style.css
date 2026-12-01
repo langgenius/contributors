@@ -168,3 +168,20 @@ button.chip { color: #303d74; background: #fff; padding: 8px 10px; border-radius
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
+.languages { display: inline-flex; align-items: center; gap: 5px; color: #35457b; }
+.languages select { color: inherit; background: transparent; border: 0; padding: 6px 2px; font-weight: 650; font-size: 0.85rem; }
+[data-text="studio"], [data-text="plaza"] { text-transform: uppercase; }
+#lookup-result.has-contribution { border-left: 3px solid var(--blue); padding: 5px 11px; background: #edf0ff; border-radius: 0 8px 8px 0; }
+#lookup-result.has-contribution > p { font-size: 0.82rem; color: #37467c; }
+.export-box { padding-top: 13px; border-top: 1px solid var(--line); }
+.export-box > h4 { color: #303d74; font-size: 0.93rem; }
+.export-box > p { margin-top: 7px; color: var(--muted); font-size: 0.83rem; line-height: 1.35; }
+.exports { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.exports .soft { padding: 7px 9px; font-size: 0.8rem; }
+a.soft { color: #273575; background: #eef1ff; border: 1px solid #dce1fb; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; text-decoration: none; font-weight: 700; }
+a.soft:hover { color: var(--blue); border-color: #8394ff; }
+:root:lang(ja) h1, :root:lang(zh-CN) h1 { letter-spacing: -0.06em; font-size: clamp(2.9rem, 5.4vw, 5.8rem); line-height: 1.1; }
+@media (max-width: 550px) {
+  .topbar nav a { display: none; }
+  .topbar nav { gap: 7px; }
+}
