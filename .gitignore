@@ -3,3 +3,5 @@ dist/
 public/data/contributions.json
 public/data/claimed.json
 .DS_Store
+
+.meshy-workbench/

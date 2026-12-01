@@ -1,11 +1,11 @@
 import { BufferGeometry, Box3, Vector3 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { counts, setPartAsset } from './figurine.js'
+import { counts, pairedParts, setPartAsset } from './figurine.js'
 
 const filePattern = /^(hair|eyes|nose|mouth|ears|body|arms|shoes|extras)-[0-5]\.glb$/
 
-function fitMesh(scene, rotation) {
+export function fitMesh(scene, rotation) {
   scene.rotation.set(...rotation)
   scene.updateMatrixWorld(true)
   const geometry = []
@@ -33,6 +33,20 @@ function fitMesh(scene, rotation) {
   return combined
 }
 
+function reflectedGeometry(geometry) {
+  const reflected = geometry.clone().scale(-1, 1, 1)
+  for (const attribute of Object.values(reflected.attributes)) {
+    for (let i = 0; i < attribute.count; i += 3) {
+      const x = attribute.getX(i)
+      const y = attribute.getY(i)
+      const z = attribute.getZ(i)
+      attribute.setXYZ(i, attribute.getX(i + 1), attribute.getY(i + 1), attribute.getZ(i + 1))
+      attribute.setXYZ(i + 1, x, y, z)
+    }
+  }
+  return reflected
+}
+
 export async function loadParts(base, figure = null) {
   const response = await fetch(`${base}models/meshy-parts.json`)
   if (!response.ok) return 0
@@ -45,10 +59,14 @@ export async function loadParts(base, figure = null) {
     await Promise.all(entries.slice(i, i + 4).map(async entry => {
       const { part, index, file } = entry
       const rotation = entry.rotation || [0, 0, 0]
-      if (!counts[part] || !Number.isInteger(index) || index < 0 || index >= counts[part] || !filePattern.test(file) || file !== `${part}-${index}.glb`) return
+      if (!Object.hasOwn(counts, part) || !Number.isInteger(index) || index < 0 || index >= counts[part] || !filePattern.test(file) || file !== `${part}-${index}.glb`) return
+      if (!Array.isArray(rotation) || rotation.length !== 3 || rotation.some(angle => !Number.isFinite(angle))) return
       try {
-        const gltf = await loader.loadAsync(`${base}models/${file}`)
-        setPartAsset(part, index, fitMesh(gltf.scene, rotation))
+        const response = await fetch(`${base}models/${file}`)
+        if (!response.ok) return
+        const gltf = await loader.parseAsync(await response.arrayBuffer(), '')
+        const geometry = fitMesh(gltf.scene, rotation)
+        setPartAsset(part, index, geometry, pairedParts.has(part) ? reflectedGeometry(geometry) : geometry)
         loaded++
       } catch {
         return

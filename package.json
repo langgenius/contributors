@@ -9,7 +9,8 @@
     "index": "node scripts/index-contributions.mjs",
     "test": "node --test",
     "prebuild": "node scripts/copy-roster.mjs",
-    "predev": "node scripts/copy-roster.mjs"
+    "predev": "node scripts/copy-roster.mjs",
+    "meshy": "node scripts/meshy-batch.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

@@ -1,6 +1,7 @@
 import * as T from 'three'
 
 export const parts = ['hair', 'eyes', 'nose', 'mouth', 'ears', 'body', 'arms', 'shoes', 'extras']
+export const pairedParts = new Set(['eyes', 'ears', 'arms', 'shoes'])
 export const counts = { hair: 5, eyes: 5, nose: 5, mouth: 5, ears: 5, body: 5, arms: 5, shoes: 5, extras: 6 }
 export const palettes = {
   skin: ['#f8ceaa', '#ecab80', '#c7835e', '#a26448', '#754732', '#f3b19b'],
@@ -31,8 +32,8 @@ const pupil = '#232039'
 const materials = new Map()
 const assets = new Map()
 
-export function setPartAsset(part, index, geometry) {
-  assets.set(`${part}:${index}`, geometry)
+export function setPartAsset(part, index, geometry, mirrored) {
+  assets.set(`${part}:${index}`, { geometry, mirrored })
 }
 
 function material(color) {
@@ -61,10 +62,10 @@ export function makeFigure(fig, { primitiveOnly = false } = {}) {
   function ring(color, x, y, z, a, b, c, tilt = 0) {
     return mesh(loop, color, [x, y, z], [a, b, c], [0, 0, tilt])
   }
-  function external(part, color, position, scale, turn) {
-    const geometry = primitiveOnly ? null : assets.get(`${part}:${fig[part]}`)
-    if (!geometry) return false
-    mesh(geometry, color, position, scale, turn)
+  function external(part, color, position, scale, turn, side = 1) {
+    const asset = primitiveOnly ? null : assets.get(`${part}:${fig[part]}`)
+    if (!asset) return false
+    mesh(side < 0 ? asset.mirrored : asset.geometry, color, position, scale, turn)
     return true
   }
   blob(skin, 0, 2.57, 0, 0.76, 0.72, 0.62)
@@ -99,26 +100,26 @@ export function makeFigure(fig, { primitiveOnly = false } = {}) {
     const [ax, ay, az, angle] = armPoses[fig.arms]
     const handX = ax + Math.sin(angle) * 0.28
     blob(dark, s * 0.25, 0.67, 0, 0.25, 0.48, 0.27, s * 0.06)
-    if (!external('arms', outfit, [s * ax, ay + 0.10, az], [0.22, 0.39, 0.24], [0, 0, s * angle])) {
+    if (!external('arms', outfit, [s * ax, ay + 0.10, az], [0.22, 0.39, 0.24], [0, 0, s * angle], s)) {
       blob(outfit, s * ax, ay + 0.10, az, 0.22, 0.39, 0.24, s * angle)
     }
     blob(skin, s * handX, ay - 0.25, az + 0.012, 0.145, 0.17, 0.147, s * angle)
     const shoeSizes = [[0.29, 0.19, 0.38], [0.30, 0.27, 0.34], [0.31, 0.16, 0.42], [0.27, 0.23, 0.32], [0.28, 0.17, 0.43]]
     const [sx, sy, sz] = shoeSizes[fig.shoes]
     const shoeColor = [rubber, dark, rubber, outfit, '#ffca62'][fig.shoes]
-    if (!external('shoes', shoeColor, [s * 0.27, 0.23, 0.11], [sx, sy, sz], [0, s * 0.13, 0])) {
+    if (!external('shoes', shoeColor, [s * 0.27, 0.23, 0.11], [sx, sy, sz], [0, s * 0.13, 0], s)) {
       blob(shoeColor, s * 0.27, 0.23, 0.11, sx, sy, sz)
       blob(fig.shoes === 0 ? '#c3bdf4' : rubber, s * 0.27, 0.13, 0.16, sx * 1.01, 0.078, sz * 0.96)
       if (fig.shoes === 2 || fig.shoes === 4) blob(dark, s * 0.27, 0.30, 0.3, 0.2, 0.055, 0.11)
     }
 
     const earSizes = [[0.16, 0.23, 0.15], [0.20, 0.17, 0.16], [0.14, 0.28, 0.15], [0.20, 0.22, 0.15], [0.14, 0.17, 0.14]]
-    if (!external('ears', skin, [s * 0.69, 2.52, 0.012], earSizes[fig.ears], [0, 0, s * -0.13])) {
+    if (!external('ears', skin, [s * 0.69, 2.52, 0.012], earSizes[fig.ears], [0, 0, s * -0.13], s)) {
       blob(skin, s * 0.69, 2.52, 0.012, ...earSizes[fig.ears], s * -0.18)
       if (fig.ears === 4) blob('#ffca62', s * 0.745, 2.39, 0.095, 0.064, 0.086, 0.055)
     }
 
-    if (external('eyes', pupil, [s * 0.269, 2.54, 0.557], [0.104, 0.132, 0.09])) continue
+    if (external('eyes', pupil, [s * 0.269, 2.54, 0.557], [0.104, 0.132, 0.09], undefined, s)) continue
     if (fig.eyes === 3) {
       for (let n = 0; n < 3; n++) blob(pupil, s * 0.265 + (n - 1) * 0.058, 2.55 - Math.abs(n - 1) * 0.031, 0.559, 0.061, 0.037, 0.042, 0)
       continue
