@@ -50,3 +50,55 @@ button { border: 0; background: var(--blue); color: white; font-weight: 700; bor
   #lookup > div { gap: 4px; }
   #lookup button { padding-inline: 0.7rem; }
 }
+.topbar nav { display: flex; gap: clamp(16px, 2.8vw, 42px); align-items: center; }
+.topbar nav a, footer > a:last-child { text-decoration: none; font-size: 0.9rem; font-weight: 650; }
+.topbar nav a:hover, footer > a:last-child:hover { color: var(--blue); }
+.nav-github { border: 1px solid var(--line); border-radius: 999px; padding: 8px 13px; }
+.hero-scene {
+  position: relative;
+  display: block;
+  height: clamp(416px, 39vw, 566px);
+  isolation: isolate;
+  background: radial-gradient(ellipse at 42% 1%, #7477f0 0%, #4445d1 48%, #2d2aa9 100%);
+}
+.hero-scene canvas { position: absolute; inset: 0; }
+.scene-marker, .scene-caption, .scene-failure { position: absolute; z-index: 1; color: #fff; }
+.scene-marker {
+  inset: 19px auto auto 19px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #151b79e8;
+  border: 1px solid #c4c4ff70;
+  border-radius: 999px;
+  letter-spacing: 0.11em;
+  padding: 8px 13px;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+.scene-marker > span { width: 7px; height: 7px; border-radius: 50%; background: #c7caff; }
+.scene-caption {
+  inset: auto 0 0;
+  background: linear-gradient(transparent, #17136ac7);
+  padding: 36px 20px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.88rem;
+}
+.scene-failure { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.roster { padding: 33px 0; border-top: 1px solid var(--line); margin: 57px 0 0; display: grid; grid-template-columns: 0.65fr 1fr; gap: 24px; }
+.roster h2 { font-size: clamp(1.9rem, 4vw, 3.3rem); letter-spacing: -0.06em; margin-top: 8px; }
+#roster-entries { align-self: center; line-height: 1.6; color: #4b557d; display: flex; gap: 12px; flex-wrap: wrap; }
+#roster-entries a { color: var(--blue); }
+footer { border-top: 1px solid var(--line); min-height: 75px; display: flex; justify-content: space-between; align-items: center; padding: 0 clamp(20px, 5vw, 78px); gap: 10px; }
+@media (max-width: 820px) {
+  .page { padding-top: 25px; }
+  .hero-scene { height: 374px; }
+}
+@media (max-width: 540px) {
+  .hero-scene { height: 325px; }
+  .topbar nav > a:first-child { display: none; }
+  .roster { grid-template-columns: 1fr; }
+}

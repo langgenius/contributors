@@ -7,7 +7,9 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "index": "node scripts/index-contributions.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "prebuild": "node scripts/copy-roster.mjs",
+    "predev": "node scripts/copy-roster.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

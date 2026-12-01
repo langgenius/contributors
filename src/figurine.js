@@ -1,0 +1,221 @@
+import * as T from 'three'
+
+export const parts = ['hair', 'eyes', 'nose', 'mouth', 'ears', 'body', 'arms', 'shoes', 'extras']
+export const counts = { hair: 5, eyes: 5, nose: 5, mouth: 5, ears: 5, body: 5, arms: 5, shoes: 5, extras: 6 }
+export const palettes = {
+  skin: ['#f8ceaa', '#ecab80', '#c7835e', '#a26448', '#754732', '#f3b19b'],
+  dye: ['#29253f', '#634035', '#873f32', '#ded0f7', '#263d73', '#e99343'],
+  outfit: ['#0033ff', '#e34077', '#8057e4', '#248574', '#eb9b22', '#f2f2ff', '#30374d', '#ec6756']
+}
+export const initial = { hair: 0, eyes: 0, nose: 0, mouth: 0, ears: 0, body: 0, arms: 0, shoes: 0, extras: 0, skin: 1, dye: 0, outfit: 0 }
+export const fields = [...parts, ...Object.keys(palettes)]
+
+export function normalizeFigure(value) {
+  return Object.fromEntries(fields.map(key => {
+    const upper = counts[key] || palettes[key].length
+    return [key, Number.isInteger(value?.[key]) && value[key] >= 0 && value[key] < upper ? value[key] : initial[key]]
+  }))
+}
+
+export function randomFigure(random = Math.random) {
+  return Object.fromEntries(fields.map(key => [key, Math.floor(random() * (counts[key] || palettes[key].length))]))
+}
+
+const sphere = new T.SphereGeometry(1, 20, 14)
+const loop = new T.TorusGeometry(1, 0.16, 10, 24)
+const button = new T.CylinderGeometry(1, 1, 1, 24)
+const skinWhite = '#fff4ed'
+const rubber = '#f0ecff'
+const pupil = '#232039'
+
+const materials = new Map()
+const assets = new Map()
+
+export function setPartAsset(part, index, geometry) {
+  assets.set(`${part}:${index}`, geometry)
+}
+
+function material(color) {
+  if (!materials.has(color)) materials.set(color, new T.MeshStandardMaterial({ color, roughness: 0.7 }))
+  return materials.get(color)
+}
+
+export function makeFigure(fig, { primitiveOnly = false } = {}) {
+  const figure = new T.Group()
+  const skin = palettes.skin[fig.skin]
+  const dye = palettes.dye[fig.dye]
+  const outfit = palettes.outfit[fig.outfit]
+  const dark = new T.Color(outfit).multiplyScalar(0.44).getStyle()
+  const sides = [-1, 1]
+  function mesh(geometry, color, position, scale, turn = [0, 0, 0]) {
+    const part = new T.Mesh(geometry, material(color))
+    part.position.set(...position)
+    part.scale.set(...scale)
+    part.rotation.set(...turn)
+    figure.add(part)
+    return part
+  }
+  function blob(color, x, y, z, a, b, c, tilt = 0) {
+    return mesh(sphere, color, [x, y, z], [a, b, c], [0, 0, tilt])
+  }
+  function ring(color, x, y, z, a, b, c, tilt = 0) {
+    return mesh(loop, color, [x, y, z], [a, b, c], [0, 0, tilt])
+  }
+  function external(part, color, position, scale, turn) {
+    const geometry = primitiveOnly ? null : assets.get(`${part}:${fig[part]}`)
+    if (!geometry) return false
+    mesh(geometry, color, position, scale, turn)
+    return true
+  }
+  blob(skin, 0, 2.57, 0, 0.76, 0.72, 0.62)
+  blob(skin, 0, 1.93, 0, 0.27, 0.35, 0.26)
+  const bodySizes = [[0.56, 0.58, 0.43], [0.55, 0.68, 0.41], [0.61, 0.59, 0.45], [0.47, 0.65, 0.41], [0.65, 0.58, 0.43]]
+  if (!external('body', outfit, [0, 1.36, 0], bodySizes[fig.body])) {
+    blob(outfit, 0, 1.36, 0, ...bodySizes[fig.body])
+    switch (fig.body) {
+      case 1:
+        blob(dark, 0, 1.81, -0.09, 0.41, 0.22, 0.35)
+        blob(rubber, 0.19, 1.56, 0.367, 0.037, 0.13, 0.034, -0.12)
+        blob(rubber, -0.19, 1.56, 0.367, 0.037, 0.13, 0.034, 0.12)
+        break
+      case 2:
+        blob(dark, 0, 1.13, 0.04, 0.58, 0.12, 0.43)
+        blob(rubber, 0, 1.46, 0.426, 0.055, 0.22, 0.035)
+        break
+      case 3:
+        for (const y of [1.2, 1.41, 1.62]) blob(rubber, 0, y, 0.065, 0.47, 0.068, 0.366)
+        break
+      case 4:
+        for (const x of [-0.28, 0.28]) blob(dark, x, 1.55, 0.37, 0.087, 0.29, 0.085)
+        blob(dark, 0, 1.29, 0.35, 0.43, 0.32, 0.12)
+        break
+      default:
+        blob(rubber, 0.24, 1.63, 0.35, 0.11, 0.085, 0.048, 0.15)
+    }
+  }
+
+  for (const s of sides) {
+    const armPoses = [[0.57, 1.36, 0.00, 0.27], [0.67, 1.50, 0.04, 0.58], [0.56, 1.39, 0.19, -0.22], [0.59, 1.46, 0.07, 0.35], [0.60, 1.41, -0.10, 0.48]]
+    const [ax, ay, az, angle] = armPoses[fig.arms]
+    const handX = ax + Math.sin(angle) * 0.28
+    blob(dark, s * 0.25, 0.67, 0, 0.25, 0.48, 0.27, s * 0.06)
+    if (!external('arms', outfit, [s * ax, ay + 0.10, az], [0.22, 0.39, 0.24], [0, 0, s * angle])) {
+      blob(outfit, s * ax, ay + 0.10, az, 0.22, 0.39, 0.24, s * angle)
+    }
+    blob(skin, s * handX, ay - 0.25, az + 0.012, 0.145, 0.17, 0.147, s * angle)
+    const shoeSizes = [[0.29, 0.19, 0.38], [0.30, 0.27, 0.34], [0.31, 0.16, 0.42], [0.27, 0.23, 0.32], [0.28, 0.17, 0.43]]
+    const [sx, sy, sz] = shoeSizes[fig.shoes]
+    const shoeColor = [rubber, dark, rubber, outfit, '#ffca62'][fig.shoes]
+    if (!external('shoes', shoeColor, [s * 0.27, 0.23, 0.11], [sx, sy, sz], [0, s * 0.13, 0])) {
+      blob(shoeColor, s * 0.27, 0.23, 0.11, sx, sy, sz)
+      blob(fig.shoes === 0 ? '#c3bdf4' : rubber, s * 0.27, 0.13, 0.16, sx * 1.01, 0.078, sz * 0.96)
+      if (fig.shoes === 2 || fig.shoes === 4) blob(dark, s * 0.27, 0.30, 0.3, 0.2, 0.055, 0.11)
+    }
+
+    const earSizes = [[0.16, 0.23, 0.15], [0.20, 0.17, 0.16], [0.14, 0.28, 0.15], [0.20, 0.22, 0.15], [0.14, 0.17, 0.14]]
+    if (!external('ears', skin, [s * 0.69, 2.52, 0.012], earSizes[fig.ears], [0, 0, s * -0.13])) {
+      blob(skin, s * 0.69, 2.52, 0.012, ...earSizes[fig.ears], s * -0.18)
+      if (fig.ears === 4) blob('#ffca62', s * 0.745, 2.39, 0.095, 0.064, 0.086, 0.055)
+    }
+
+    if (external('eyes', pupil, [s * 0.269, 2.54, 0.557], [0.104, 0.132, 0.09])) continue
+    if (fig.eyes === 3) {
+      for (let n = 0; n < 3; n++) blob(pupil, s * 0.265 + (n - 1) * 0.058, 2.55 - Math.abs(n - 1) * 0.031, 0.559, 0.061, 0.037, 0.042, 0)
+      continue
+    }
+    if (fig.eyes === 1 || fig.eyes === 4) blob(skinWhite, s * 0.28, 2.53, 0.55, 0.145, fig.eyes === 1 ? 0.158 : 0.116, 0.082)
+    const heights = [0.107, 0.117, 0.057, 0, 0.081]
+    blob(pupil, s * 0.266, 2.55, 0.574, fig.eyes === 2 ? 0.095 : 0.073, heights[fig.eyes], 0.07, s * (fig.eyes === 2 ? -0.24 : 0.12))
+    if (fig.eyes !== 2) blob(skinWhite, s * 0.263 - 0.017, 2.584, 0.634, 0.023, 0.032, 0.015)
+    if (fig.eyes === 4) blob(pupil, s * 0.29, 2.748, 0.535, 0.128, 0.041, 0.045, s * 0.26)
+  }
+
+  const noseSizes = [[0.085, 0.066, 0.103], [0.112, 0.080, 0.115], [0.072, 0.114, 0.113], [0.118, 0.056, 0.092], [0.082, 0.093, 0.127]]
+  const noseColor = new T.Color(skin).lerp(new T.Color('#ef9e8b'), 0.18).getStyle()
+  if (!external('nose', noseColor, [0, 2.423, 0.583], noseSizes[fig.nose])) blob(noseColor, 0, 2.423, 0.583, ...noseSizes[fig.nose])
+
+  const mouthColor = new T.Color(skin).lerp(new T.Color('#611e3e'), 0.72).getStyle()
+  const mouthSizes = [[0.12, 0.04, 0.065], [0.15, 0.075, 0.063], [0.056, 0.059, 0.061], [0.12, 0.029, 0.059], [0.14, 0.055, 0.06]]
+  if (!external('mouth', mouthColor, [0, 2.28, 0.543], mouthSizes[fig.mouth])) {
+    blob(mouthColor, 0, 2.28, 0.543, ...mouthSizes[fig.mouth], fig.mouth === 3 ? 0.15 : 0)
+    if (fig.mouth === 0) for (const s of sides) blob(mouthColor, s * 0.092, 2.298, 0.54, 0.043, 0.021, 0.054, s * 0.45)
+    if (fig.mouth === 1 || fig.mouth === 4) blob(skinWhite, 0, 2.290, 0.592, 0.101, 0.026, 0.031)
+  }
+
+  blob(dye, 0, 2.83, -0.19, 0.769, 0.56, 0.53)
+  const hairSizes = [[0.79, 0.48, 0.62], [0.80, 0.55, 0.64], [0.75, 0.39, 0.64], [0.83, 0.47, 0.64], [0.74, 0.57, 0.62]]
+  if (!external('hair', dye, [0, 3.02, 0.04], hairSizes[fig.hair])) {
+    switch (fig.hair) {
+      case 1:
+        for (let n = 0; n < 9; n++) {
+          const t = n * Math.PI * 2 / 9
+          blob(dye, Math.cos(t) * 0.55, 3.06 + Math.sin(n * 2.13) * 0.08, Math.sin(t) * 0.31 + 0.04, 0.27, 0.28, 0.34)
+        }
+        blob(dye, 0, 3.25, 0.02, 0.49, 0.285, 0.52)
+        break
+      case 2:
+        blob(dye, 0, 3.04, 0.02, 0.75, 0.28, 0.61)
+        blob(dye, 0.21, 3.12, 0.37, 0.53, 0.22, 0.32, -0.27)
+        break
+      case 3:
+        for (const s of sides) {
+          blob(dye, s * 0.64, 2.63, 0.07, 0.224, 0.62, 0.38, s * -0.16)
+          blob(dye, s * 0.27, 3.075, 0.29, 0.55, 0.24, 0.35, s * 0.20)
+        }
+        break
+      case 4:
+        blob(dye, 0, 3.04, 0.16, 0.72, 0.32, 0.47)
+        blob(dye, 0.07, 3.36, -0.27, 0.30, 0.31, 0.29)
+        blob(dye, -0.27, 3.02, 0.41, 0.39, 0.19, 0.30, 0.48)
+        break
+      default:
+        blob(dye, -0.28, 3.045, 0.31, 0.57, 0.25, 0.4, 0.42)
+        blob(dye, 0.41, 3.00, 0.28, 0.37, 0.26, 0.36, -0.55)
+    }
+  }
+
+  if (fig.extras) {
+    const extraColors = ['#242440', '#242440', '#ffd273', '#f6608f', '#b2c2ff', '#ffd273']
+    const placements = [
+      null, [[0, 2.55, 0.60], [0.575, 0.21, 0.105]], [[0, 2.91, 0.31], [0.77, 0.14, 0.36]],
+      [[0.51, 3.07, 0.38], [0.22, 0.16, 0.13]], [[0, 2.77, -0.04], [0.83, 0.61, 0.47]],
+      [[0.22, 1.22, 0.37], [0.29, 0.24, 0.14]]
+    ]
+    const color = extraColors[fig.extras]
+    if (!external('extras', color, ...placements[fig.extras])) {
+      switch (fig.extras) {
+        case 1:
+          for (const s of sides) ring(color, s * 0.268, 2.55, 0.61, 0.192, 0.156, 0.32)
+          blob(color, 0, 2.58, 0.632, 0.11, 0.024, 0.067)
+          break
+        case 2:
+          ring(color, 0, 2.94, 0.06, 0.67, 0.43, 0.86, -0.15)
+          break
+        case 3:
+          for (const s of sides) blob(color, 0.48 + s * 0.11, 3.06, 0.42, 0.15, 0.088, 0.11, s * -0.58)
+          blob(rubber, 0.48, 3.06, 0.45, 0.068, 0.072, 0.071)
+          break
+        case 4:
+          ring(color, 0, 2.77, -0.038, 0.74, 0.53, 0.56)
+          for (const s of sides) {
+            blob(color, s * 0.74, 2.54, 0.005, 0.151, 0.245, 0.18)
+            blob(pupil, s * 0.79, 2.54, 0.015, 0.128, 0.18, 0.13)
+          }
+          break
+        case 5:
+          blob(color, 0, 1.47, 0.361, 0.078, 0.48, 0.076, 0.57)
+          blob(color, 0.198, 1.20, 0.365, 0.307, 0.22, 0.151, -0.12)
+          blob(dark, 0.2, 1.26, 0.494, 0.041, 0.048, 0.037)
+          break
+      }
+    }
+  }
+  return figure
+}
+
+export function printBase() {
+  const base = new T.Mesh(button, material('#e2e6ff'))
+  base.position.set(0, 0.082, 0.08)
+  base.scale.set(0.88, 0.187, 0.63)
+  return base
+}

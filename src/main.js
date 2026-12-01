@@ -1,4 +1,5 @@
-import * as THREE from 'three'
+import { createPlaza, guestCount } from './plaza.js'
+import { normalizeFigure } from './figurine.js'
 import { contributionUrl, lookup, normalizeLogin } from './github.js'
 import './style.css'
 
@@ -7,7 +8,7 @@ const repository = __SOURCE_REPOSITORY__
 const app = document.querySelector('#app')
 
 app.innerHTML = `
-  <header class="topbar"><a class="brand" href="./"><img src="${base}brand/dify.svg" alt="Dify"><span>Contributors</span></a><a href="https://github.com/${repository}">GitHub</a></header>
+  <header class="topbar"><a class="brand" href="./"><img src="${base}brand/dify.svg" alt="Dify"><span>Contributor Plaza</span></a><nav aria-label="Main"><a href="#roster">The plaza</a><a class="nav-github" href="https://github.com/${repository}">GitHub</a></nav></header>
   <main class="page">
     <section class="hero">
       <div class="intro">
@@ -17,9 +18,18 @@ app.innerHTML = `
         <form id="lookup"><label for="handle">Your GitHub username</label><div><input id="handle" placeholder="e.g. octocat" autocomplete="off" required><button>Find my first</button></div></form>
         <div id="lookup-result" aria-live="polite"></div>
       </div>
-      <div class="hero-scene" id="hero-scene"></div>
+      <div class="hero-scene" id="hero-scene" role="img" aria-label="A plaza filled with colorful 3D figures">
+        <div class="scene-marker"><span></span> THE PLAZA</div>
+        <div class="scene-caption"><strong>${guestCount} guests in the demo crowd</strong><span id="claim-count">0 public claims</span></div>
+        <p class="scene-failure" hidden>The 3D preview needs WebGL.</p>
+      </div>
     </section>
-  </main>`
+    <section class="roster" id="roster">
+      <div><p class="eyebrow">THE PLAZA</p><h2>Who’s here?</h2></div>
+      <div id="roster-entries"><p>${guestCount} sample figures are keeping the plaza company. No public claims yet.</p></div>
+    </section>
+  </main>
+  <footer><a class="brand" href="./"><img src="${base}brand/dify.svg" alt="Dify"><span>Contributor Plaza</span></a><a href="https://github.com/${repository}">${repository}</a></footer>`
 
 const form = document.querySelector('#lookup')
 const handle = document.querySelector('#handle')
@@ -59,44 +69,31 @@ form.addEventListener('submit', async event => {
   }
 })
 
-function showPreview(node) {
-  const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100)
-  camera.position.set(3, 2.1, 8)
-  camera.lookAt(0, 1.2, 0)
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-  node.append(renderer.domElement)
-  const doll = new THREE.Group()
-  const ball = new THREE.SphereGeometry(1, 32, 24)
-  function piece(color, x, y, z, sx, sy, sz) {
-    const mesh = new THREE.Mesh(ball, new THREE.MeshStandardMaterial({ color, roughness: 0.72 }))
-    mesh.position.set(x, y, z)
-    mesh.scale.set(sx, sy, sz)
-    doll.add(mesh)
-  }
-  piece(0xedaa7f, 0, 2.03, 0, 0.62, 0.61, 0.52)
-  piece(0x182149, 0, 2.35, -0.09, 0.64, 0.37, 0.54)
-  piece(0x0033ff, 0, 1.03, 0, 0.47, 0.56, 0.32)
-  for (const side of [-1, 1]) {
-    piece(0x161b37, side * 0.22, 2.04, 0.47, 0.05, 0.085, 0.05)
-    piece(0x0033ff, side * 0.43, 1.11, 0, 0.18, 0.36, 0.2)
-    piece(0xf8f9ff, side * 0.25, 0.47, 0.08, 0.22, 0.17, 0.32)
-  }
-  scene.add(doll, new THREE.HemisphereLight(0xfff7f1, 0x767fcc, 2.4))
-  const key = new THREE.DirectionalLight(0xffffff, 3)
-  key.position.set(-3, 6, 5)
-  scene.add(key)
-  new ResizeObserver(() => {
-    camera.aspect = node.clientWidth / node.clientHeight
-    camera.updateProjectionMatrix()
-    renderer.setSize(node.clientWidth, node.clientHeight, false)
-    renderer.render(scene, camera)
-  }).observe(node)
+let updatePlaza = () => {}
+try {
+  updatePlaza = createPlaza(document.querySelector('#hero-scene'))
+} catch {
+  document.querySelector('.scene-failure').hidden = false
 }
 
-try {
-  showPreview(document.querySelector('#hero-scene'))
-} catch {
-  document.querySelector('#hero-scene').textContent = 'The 3D preview needs WebGL.'
-}
+const roster = fetch(`${base}data/claimed.json`).then(async response => {
+  if (!response.ok) return []
+  const list = await response.json()
+  if (!Array.isArray(list)) return []
+  return list.filter(entry => entry && typeof entry.login === 'string' && normalizeLogin(entry.login) === entry.login)
+    .map(entry => ({ login: entry.login, figure: normalizeFigure(entry.figure) }))
+}).catch(() => [])
+
+roster.then(entries => {
+  const section = document.querySelector('#roster-entries')
+  if (entries.length) {
+    section.replaceChildren(...entries.map(entry => {
+      const link = document.createElement('a')
+      link.textContent = `@${entry.login}`
+      link.href = `https://github.com/${entry.login}`
+      return link
+    }))
+  }
+  document.querySelector('#claim-count').textContent = `${entries.length} public ${entries.length === 1 ? 'claim' : 'claims'}`
+  updatePlaza(entries)
+})
