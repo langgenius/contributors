@@ -57,18 +57,26 @@ async function github(path, signal) {
 async function findFirstCommit(repository, login, signal) {
   const query = new URLSearchParams({ author: login, per_page: '100' })
   const first = await github(`/repos/${repository}/commits?${query}`, signal)
-  const lastPage = findLink(first.links, 'last')
-  const page = lastPage ? await github(lastPage, signal) : first
-  return firstEvent(...page.body.filter(commit => commit.author?.login.toLowerCase() === login.toLowerCase()).map(eventFromCommit))
+  const canonical = login.toLowerCase()
+  const firstOnPage = page => firstEvent(...page.body.filter(commit => commit.author?.login.toLowerCase() === canonical).map(eventFromCommit))
+  let earliest = firstOnPage(first)
+  let next = findLink(first.links, 'next')
+  while (next) {
+    const page = await github(next, signal)
+    earliest = firstEvent(earliest, firstOnPage(page))
+    next = findLink(page.links, 'next')
+  }
+  return earliest
 }
 
 export async function lookup(login, repository, index, signal) {
   const key = login.toLowerCase()
-  const cached = index?.contributors?.[key]
+  const contributors = index?.contributors
+  const cached = contributors && Object.hasOwn(contributors, key) ? contributors[key] : null
   if (cached) return cached
   const { body: user } = await github(`/users/${encodeURIComponent(login)}`, signal)
   const canonical = user.login
-  if (index?.contributors?.[canonical.toLowerCase()]) return index.contributors[canonical.toLowerCase()]
+  if (contributors && Object.hasOwn(contributors, canonical.toLowerCase())) return contributors[canonical.toLowerCase()]
   const query = new URLSearchParams({ q: `repo:${repository} author:${canonical}`, sort: 'created', order: 'asc', per_page: '1' })
   const [issues, commit] = await Promise.all([
     github(`/search/issues?${query}`, signal),

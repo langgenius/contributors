@@ -40,10 +40,17 @@ app.innerHTML = `
           <div><input id="handle" data-placeholder="placeholder" autocapitalize="none" spellcheck="false" autocomplete="off" required><button data-text="find"></button></div>
         </form>
         <div id="lookup-result" aria-live="polite"></div>
+        <a class="studio-jump" href="#studio">${text('tryStudio')}</a>
       </div>
-      <div class="hero-scene" id="hero-scene" role="img" data-label="crowdImage">
+      <div class="hero-scene" id="hero-scene">
+        <span role="img" class="sr-only" data-label="crowdImage"></span>
         <div class="scene-marker"><span></span>${text('plaza')}</div>
         <div class="scene-caption"><strong id="demo-count"></strong><span id="claim-count"></span></div>
+        <div class="featured-label" id="featured-label" hidden>
+          <div><span data-text="plazaFocus"></span><strong id="featured-handle"></strong></div>
+          <a id="featured-profile" target="_blank" rel="noopener noreferrer" data-label="profile" data-title="profile">${icon('github', 19)}</a>
+          <button id="clear-feature" type="button" data-label="clearFocus" data-title="clearFocus">${icon('close', 18)}</button>
+        </div>
         <p class="scene-failure" data-text="webgl" hidden></p>
       </div>
     </section>
@@ -98,6 +105,8 @@ const paletteNode = document.querySelector('#palettes')
 const studioStatus = document.querySelector('#studio-status')
 const languageField = document.querySelector('#language')
 const shareLink = document.querySelector('#share-x')
+const featureLabel = document.querySelector('#featured-label')
+const clearFeature = document.querySelector('#clear-feature')
 const snapshot = fetch(`${base}data/contributions.json`)
   .then(response => response.ok ? response.json() : null).catch(() => null)
 const shared = readShareUrl(location.hash)
@@ -107,6 +116,7 @@ let contribution
 let figure = shared?.figure || { ...initial }
 let activePart = 'hair'
 let temporary
+let featuredLogin
 let publicEntries = []
 let lookupState
 let studioState
@@ -116,6 +126,7 @@ let updatePlaza = () => {}
 
 function renderResult() {
   result.replaceChildren()
+  document.querySelector('.studio-jump').hidden = Boolean(contribution)
   result.classList.toggle('has-contribution', Boolean(contribution))
   if (!contribution) {
     if (lookupState) {
@@ -139,6 +150,11 @@ function renderResult() {
 function status(key) {
   studioState = key
   studioStatus.textContent = key ? strings[key] : ''
+  if (key === 'joined') {
+    const button = Object.assign(document.createElement('button'), { textContent: strings.seeFigure, className: 'see-figure' })
+    button.addEventListener('click', () => focusFigure(temporary?.login))
+    studioStatus.append(' ', button)
+  }
 }
 
 function figureLink() {
@@ -157,8 +173,8 @@ async function findContribution(login) {
   lookupState = login ? ['looking'] : ['badLogin']
   renderResult()
   syncShare()
+  form.querySelector('button').disabled = Boolean(login)
   if (!login) return
-  form.querySelector('button').disabled = true
   try {
     const index = await snapshot
     const found = await lookup(login, repository, index?.repository === repository ? index : null, AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]))
@@ -212,6 +228,28 @@ function rosterEntries() {
   return [...(temporary ? [temporary] : []), ...publicEntries.filter(entry => entry.login.toLowerCase() !== temporary?.login.toLowerCase())]
 }
 
+function focusFigure(login, move = true) {
+  const entries = rosterEntries()
+  const focused = login ? entries.find(entry => entry.login.toLowerCase() === login.toLowerCase()) : null
+  featuredLogin = focused?.login
+  featureLabel.hidden = !focused
+  if (focused) {
+    document.querySelector('#featured-handle').textContent = `@${focused.login}`
+    document.querySelector('#featured-profile').href = `https://github.com/${focused.login}`
+  }
+  refreshRoster()
+  updatePlaza(entries, featuredLogin)
+  if (move && focused) {
+    document.querySelector('#hero-scene').scrollIntoView({ block: 'center' })
+    clearFeature.focus({ preventScroll: true })
+  }
+}
+
+clearFeature.addEventListener('click', () => {
+  focusFigure(null, false)
+  document.querySelector('.studio-jump:not([hidden]), .next-step')?.focus({ preventScroll: true })
+})
+
 function refreshRoster() {
   const section = document.querySelector('#roster-entries')
   section.replaceChildren()
@@ -219,13 +257,13 @@ function refreshRoster() {
     section.append(Object.assign(document.createElement('p'), { textContent: strings.emptyRoster }))
   }
   for (const entry of rosterEntries()) {
-    const link = Object.assign(document.createElement('a'), {
-      textContent: `@${entry.login}${entry === temporary ? ` · ${strings.thisVisit}` : ''}`,
-      href: `https://github.com/${entry.login}`,
-      target: '_blank',
-      rel: 'noopener noreferrer'
+    const item = Object.assign(document.createElement('button'), {
+      type: 'button',
+      textContent: `@${entry.login}${entry === temporary ? ` · ${strings.thisVisit}` : ''}`
     })
-    section.append(link)
+    item.setAttribute('aria-pressed', String(entry.login === featuredLogin))
+    item.addEventListener('click', () => focusFigure(entry.login))
+    section.append(item)
   }
   document.querySelector('#demo-count').textContent = strings.demoCount(guestCount)
   document.querySelector('#claim-count').textContent = strings.claims(publicEntries.length)
@@ -306,8 +344,7 @@ document.querySelector('#studio').addEventListener('click', async event => {
       return
     }
     temporary = { login: contribution.login, figure: { ...figure } }
-    refreshRoster()
-    updatePlaza(rosterEntries())
+    focusFigure(contribution.login, false)
     status('joined')
   }
   if (action === 'copy') {
@@ -357,13 +394,12 @@ fetch(`${base}data/claimed.json`).then(async response => {
   }).map(entry => ({ login: entry.login, figure: normalizeFigure(entry.figure) }))
 }).then(entries => {
   publicEntries = entries
-  refreshRoster()
-  updatePlaza(rosterEntries())
+  focusFigure(featuredLogin, false)
 }).catch(() => {})
 
 import('./meshy.js').then(module => module.loadParts(base)).then(count => {
   if (count) {
     preview?.setFigure(figure)
-    updatePlaza(rosterEntries())
+    updatePlaza(rosterEntries(), featuredLogin)
   }
 }).catch(() => {})

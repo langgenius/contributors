@@ -33,14 +33,14 @@ function fitMesh(scene, rotation) {
   return combined
 }
 
-export async function loadParts(base) {
+export async function loadParts(base, figure = null) {
   const response = await fetch(`${base}models/meshy-parts.json`)
   if (!response.ok) return 0
   const manifest = await response.json()
   if (!Array.isArray(manifest)) return 0
   const loader = new GLTFLoader()
   let loaded = 0
-  const entries = manifest.slice(0, 45)
+  const entries = manifest.slice(0, 45).filter(entry => entry && (!figure || figure[entry.part] === entry.index))
   for (let i = 0; i < entries.length; i += 4) {
     await Promise.all(entries.slice(i, i + 4).map(async entry => {
       const { part, index, file } = entry

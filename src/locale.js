@@ -3,6 +3,7 @@ import { colors, paletteLabels, partLabels, styles } from './options.js'
 const english = {
   brand: 'Contributor Plaza', studioNav: 'Studio', plazaNav: 'Plaza', nav: 'Main', language: 'Language',
   heroEyebrow: 'DIFY OPEN SOURCE', heroLine1: 'Open source.', heroLine2: 'Many faces.',
+  tryStudio: 'Try the studio', seeFigure: 'See it in the crowd', plazaFocus: 'In the spotlight', profile: 'GitHub profile', clearFocus: 'Clear spotlight',
   intro: 'Find your first contribution to Dify. Make a little figure to mark the occasion.',
   username: 'Your GitHub username', placeholder: 'e.g. octocat', find: 'Find my first',
   plaza: 'The plaza', crowdImage: 'A plaza filled with colorful 3D figures',
@@ -30,11 +31,12 @@ const english = {
 const chinese = {
   brand: '贡献者广场', studioNav: '工作室', plazaNav: '广场', nav: '主导航', language: '语言',
   heroEyebrow: 'DIFY 开源社区', heroLine1: '开源这件事，', heroLine2: '有你有我。',
+  tryStudio: '先试试捏人', seeFigure: '去广场看看', plazaFocus: '聚光灯下', profile: 'GitHub 个人主页', clearFocus: '关闭聚焦',
   intro: '找找你第一次给 Dify 做了什么，再捏个小人留作纪念。',
   username: '你的 GitHub 用户名', placeholder: '比如 octocat', find: '找我的首次贡献',
   plaza: '贡献者广场', crowdImage: '广场上聚着一群色彩各异的 3D 小人',
   demoCount: n => `${n} 个示例小人`, claims: n => `${n} 人已公开领取`,
-  webgl: '浏览器需要支持 WebGL 才能预览 3D 小人。', studio: '捏人工作室', studioTitle: '捏个你自己。',
+  webgl: '浏览器需要支持 WebGL 才能预览 3D 小人。', studio: '捏人工作室', studioTitle: '捏个自己的小人。',
   studioIntro: '选个造型，转一圈看看，再让小人去广场集合。',
   preview: '小人预览', left: '向左转', right: '向右转', drag: '拖动旋转',
   build: '选个造型', shuffle: '随机搭配', reset: '重置', figureParts: '小人部件',
@@ -66,6 +68,7 @@ const chinese = {
 const japanese = {
   brand: 'コントリビューター広場', studioNav: 'スタジオ', plazaNav: '広場', nav: 'メインメニュー', language: '言語',
   heroEyebrow: 'DIFY オープンソース', heroLine1: 'みんなでつくる。', heroLine2: '顔もいろいろ。',
+  tryStudio: 'スタジオを試す', seeFigure: '広場で見る', plazaFocus: 'スポットライト', profile: 'GitHub プロフィール', clearFocus: 'スポットライトを閉じる',
   intro: 'Dify への最初のコントリビューションを探して、記念のフィギュアを作ろう。',
   username: 'GitHub ユーザー名', placeholder: '例：octocat', find: '最初の貢献を探す',
   plaza: 'コントリビューター広場', crowdImage: '色とりどりの 3D フィギュアが集まる広場',

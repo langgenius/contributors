@@ -14,6 +14,7 @@ const paths = {
   undo: '<path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/>',
   left: '<path d="m15 18-6-6 6-6"/>',
   right: '<path d="m9 18 6-6-6-6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
   plus: '<path d="M12 4v16M4 12h16"/>',
   download: '<path d="M12 4v11m-4-4 4 4 4-4M4 16v4h16v-4"/>',
   link: '<path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1.5 1.5m2.5 5.5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1.5-1.5"/>',

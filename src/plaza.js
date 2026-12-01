@@ -92,7 +92,17 @@ export function createPlaza(node) {
   dots.add(shadow, batch(guests))
   scene.add(dots)
   const featured = new T.Group()
-  scene.add(featured)
+  const spotlight = new T.Mesh(
+    new T.RingGeometry(0.69, 0.87, 48).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0xcbd4ff, side: T.DoubleSide })
+  )
+  spotlight.scale.set(1.12, 1, 0.81)
+  spotlight.visible = false
+  scene.add(featured, spotlight)
+  const slotOrder = Array.from({ length: guestCount }, (_, i) => i).sort((a, b) => {
+    const row = Math.floor(a / 14) - Math.floor(b / 14)
+    return row || Math.abs(a % 14 - 6.5) - Math.abs(b % 14 - 6.5)
+  })
   const { render } = mountRenderer(node, scene, camera, (width, height) => {
     camera.aspect = width / height
     camera.fov = width < 480 ? 45 : 39
@@ -100,14 +110,17 @@ export function createPlaza(node) {
     camera.lookAt(0.15, 1.3, -3.7)
     camera.updateProjectionMatrix()
   })
-  return function updateFeatured(entries) {
+  return function updateFeatured(entries, focusedLogin) {
     const previous = featured.children[0]
     if (previous) {
       previous.children.forEach(mesh => mesh.dispose())
       previous.children[0]?.material.dispose()
       featured.remove(previous)
     }
-    const visible = entries.slice(0, guestCount)
+    spotlight.visible = false
+    const focused = entries.find(entry => entry.login === focusedLogin)
+    const ordered = focused ? [focused, ...entries.filter(entry => entry !== focused)] : entries
+    const visible = ordered.slice(0, guestCount)
     if (!visible.length) {
       dots.children[1].visible = true
       render()
@@ -115,12 +128,18 @@ export function createPlaza(node) {
     }
     const substituted = guests.slice()
     visible.forEach((entry, index) => {
-      const row = Math.floor(index / 9)
-      const slot = Math.max(0, Math.min(guestCount - 1, 6 + row * 14 + (index % 9 % 2 ? -1 : 1) * Math.ceil(index % 9 / 2)))
+      const slot = slotOrder[index]
       const replacement = makeFigure(entry.figure)
       replacement.position.copy(guests[slot].position)
       replacement.rotation.copy(guests[slot].rotation)
       replacement.scale.copy(guests[slot].scale).multiplyScalar(1.055)
+      if (entry === focused) {
+        replacement.rotation.y = 0.10
+        replacement.scale.multiplyScalar(1.20)
+        const { x, z } = replacement.position
+        spotlight.position.set(x, 0.015, z)
+        spotlight.visible = true
+      }
       substituted[slot] = replacement
     })
     featured.add(batch(substituted))

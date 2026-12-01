@@ -5,7 +5,7 @@ self.onmessage = async ({ data }) => {
     const manifest = await fetch(new URL('models/meshy-parts.json', data.base)).then(response => response.json()).catch(() => [])
     if (Array.isArray(manifest) && manifest.length) {
       const { loadParts } = await import('./meshy.js')
-      await loadParts(data.base).catch(() => 0)
+      await loadParts(data.base, data.figure).catch(() => 0)
     }
     const bytes = printableSTL(data.figure)
     self.postMessage(bytes, [bytes])
