@@ -1,4 +1,10 @@
-export const partLabels = { hair: 'Hair', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', ears: 'Ears', body: 'Body', arms: 'Arms', shoes: 'Shoes', extras: 'Accessories' }
+export const pickerGroups = {
+  head: { icon: 'hair', parts: ['hair', 'eyes', 'nose', 'mouth', 'ears', 'skin'] },
+  outfit: { icon: 'body', parts: ['body', 'arms', 'shoes'], palette: 'outfit' },
+  accessories: { icon: 'extras', parts: ['extras'] }
+}
+
+export const partLabels = { hair: 'Hair', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', ears: 'Ears', body: 'Clothes', arms: 'Arms', shoes: 'Shoes', extras: 'Accessories' }
 
 export const styles = {
   hair: ['Side part', 'Curls', 'Quiff', 'Bob', 'Top knot'],
@@ -12,7 +18,7 @@ export const styles = {
   extras: ['None', 'Glasses', 'Headband', 'Bow', 'Headphones', 'Satchel']
 }
 
-export const paletteLabels = { skin: 'Skin', dye: 'Hair color', outfit: 'Outfit color' }
+export const paletteLabels = { skin: 'Skin tone', dye: 'Hair color', outfit: 'Outfit color' }
 export const colors = {
   skin: ['Ivory', 'Peach', 'Tan', 'Copper', 'Umber', 'Rose'],
   dye: ['Ink', 'Chestnut', 'Auburn', 'Lilac', 'Midnight', 'Ginger'],

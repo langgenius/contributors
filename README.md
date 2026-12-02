@@ -8,9 +8,9 @@ Look up your first public contribution, then make a 3D figure to mark it. [Dify 
 
 Enter a GitHub username to see their earliest public issue, pull request, or default-branch commit in Dify. The result links to the original GitHub record. The idea comes from [OpenDAL’s contributor pages](https://opendal.apache.org/community/contributors/laipz8200/).
 
-Mix five styles in each of nine categories, plus skin, hair, and outfit colors. Take the figure for a spin, join the current visit’s crowd, or share a link that opens with the same parts and colors. The studio is available in English, Simplified Chinese, and Japanese.
+Build a figure in the Head, Outfit, and Accessories tabs. Preview each style and pick colors where they apply. Take the figure for a spin, join the current visit’s crowd, or share a link that opens with the same parts and colors. The studio is available in English, Simplified Chinese, and Japanese.
 
-![The 3D studio with a lavender-haired figure wearing headphones and the accessory controls open](docs/design/images/studio.webp)
+![The 3D studio with a lavender-haired figure beside the hairstyle and hair color picker](docs/design/images/studio.webp)
 
 The X composer accepts the figure link. Download the PNG to share an image with the Dify logo and, after a matching lookup, your chronological contributor number. The 80 mm STL includes a pedestal and opens in a 3D slicer as a single-color model.
 
@@ -50,7 +50,7 @@ The plaza includes 126 sample figures. Published claims come from D1. Joining fr
 
 ## Design and assets
 
-The design history includes the [interface and copy refinement](docs/design/ui-refinement.md).
+The design history includes the [interface and copy refinement](docs/design/ui-refinement.md) and the [character picker specification](docs/design/character-picker.md).
 
 | Version | Specification |
 | --- | --- |

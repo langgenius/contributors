@@ -1,9 +1,10 @@
 import { createPlaza, guestCount } from './plaza.js'
-import { initial, normalizeFigure, palettes, parts, randomFigure } from './figurine.js'
+import { counts, initial, normalizeFigure, palettes, parts, randomFigure } from './figurine.js'
 import { createStudio } from './studio.js'
 import { icon } from './icons.js'
 import { contributionUrl, contributorNumber, lookup, normalizeLogin } from './github.js'
 import { messages } from './locale.js'
+import { pickerGroups } from './options.js'
 import { languages, makeShareUrl, readShareUrl, saveFile, xIntent } from './share.js'
 import './style.css'
 
@@ -12,6 +13,9 @@ const absoluteBase = new URL(base, location.href).href
 const repository = __SOURCE_REPOSITORY__
 const app = document.querySelector('#app')
 const logoSource = `${base}brand/dify.svg`
+const previewsSource = new URL('models/part-previews.webp', absoluteBase)
+const previewColumns = Math.max(...Object.values(counts))
+const groups = Object.keys(pickerGroups)
 const wordmark = `<img src="${logoSource}" alt="Dify"><span data-text="brand"></span>`
 const text = key => `<span data-text="${key}"></span>`
 const button = (action, key, image, cls = 'soft') => `<button class="${cls}" data-action="${action}">${image ? icon(image, 17) : ''}${text(key)}</button>`
@@ -80,9 +84,16 @@ app.innerHTML = `
         </div>
         <div class="workbench">
           <div class="workbench-header"><h3 data-text="build"></h3>${button('shuffle', 'shuffle', 'shuffle')}</div>
-          <div class="part-grid" id="part-grid" role="group" data-label="figureParts"></div>
-          <div class="style-box"><h4 id="style-heading"></h4><div class="style-list" id="style-list" role="group" aria-labelledby="style-heading"></div></div>
-          <div id="palettes" class="palettes"></div>
+          <div class="picker-tabs" id="picker-tabs" role="tablist" data-label="pickerSections"></div>
+          <div class="picker-panel" id="picker-panel" role="tabpanel" tabindex="0">
+            <div class="part-grid" id="part-grid" role="group" data-label="figureParts"></div>
+            <div class="style-box" id="style-box">
+              <h4 class="sr-only" id="style-heading"></h4>
+              <div class="style-list" id="style-list" role="group" aria-labelledby="style-heading"
+                style="--part-previews:url('${previewsSource}');--preview-grid:${previewColumns * 100}% ${parts.length * 100}%"></div>
+            </div>
+            <div id="palettes" class="palettes"></div>
+          </div>
         </div>
       </div>
       <div class="studio-tools">
@@ -127,7 +138,10 @@ const form = document.querySelector('#lookup')
 const handle = document.querySelector('#handle')
 const lookupSubmit = document.querySelector('#lookup-submit')
 const result = document.querySelector('#lookup-result')
+const pickerTabs = document.querySelector('#picker-tabs')
+const pickerPanel = document.querySelector('#picker-panel')
 const partGrid = document.querySelector('#part-grid')
+const styleBox = document.querySelector('#style-box')
 const styleList = document.querySelector('#style-list')
 const paletteNode = document.querySelector('#palettes')
 const studioStatus = document.querySelector('#studio-status')
@@ -146,7 +160,8 @@ let language = shared?.language || 'en'
 let strings = messages[language]
 let contribution
 let figure = shared?.figure || { ...initial }
-let activePart = 'hair'
+let activeGroup = 'head'
+const activeParts = Object.fromEntries(groups.map(group => [group, pickerGroups[group].parts[0]]))
 let temporary
 let featuredLogin
 let spotlightReturn
@@ -269,21 +284,74 @@ try {
 }
 
 function paintEditor() {
-  partGrid.innerHTML = parts.map(part => `
-    <button data-part="${part}" class="part" aria-pressed="${part === activePart}">
-      ${icon(part, 20)}
-      <span><strong>${strings.partLabels[part]}</strong><small>${strings.styles[part][figure[part]]}</small></span>
+  pickerTabs.innerHTML = groups.map(key => {
+    const selected = key === activeGroup
+    return `<button class="picker-tab" id="picker-${key}" data-group="${key}" role="tab"
+      aria-selected="${selected}" aria-controls="picker-panel" tabindex="${selected ? 0 : -1}">
+      ${icon(pickerGroups[key].icon, 18)}<span>${strings.pickerGroups[key]}</span>
+    </button>`
+  }).join('')
+  pickerPanel.setAttribute('aria-labelledby', `picker-${activeGroup}`)
+
+  const group = pickerGroups[activeGroup]
+  const part = activeParts[activeGroup]
+  partGrid.dataset.category = activeGroup
+  partGrid.hidden = group.parts.length === 1
+  partGrid.innerHTML = group.parts.map(key => `
+    <button data-part="${key}" class="part" aria-pressed="${key === part}">
+      ${icon(key, 18)}<span>${strings.partLabels[key] || strings.paletteLabels[key]}</span>
     </button>`).join('')
-  document.querySelector('#style-heading').textContent = strings.stylesHeading(strings.partLabels[activePart])
-  styleList.innerHTML = strings.styles[activePart].map((name, index) => `<button class="chip" data-style="${index}" aria-pressed="${figure[activePart] === index}">${name}</button>`).join('')
-  paletteNode.innerHTML = Object.entries(palettes).map(([key, options]) => `
-    <div class="palette">
-      <div class="palette-heading"><h4 id="palette-${key}">${strings.paletteLabels[key]}</h4><span>${strings.colors[key][figure[key]]}</span></div>
-      <div class="swatches" role="group" aria-labelledby="palette-${key}">
-        ${options.map((color, index) => `<button class="swatch" data-palette="${key}" data-color="${index}" style="--swatch:${color}" title="${strings.colors[key][index]}" aria-label="${strings.colors[key][index]}" aria-pressed="${figure[key] === index}"></button>`).join('')}
+
+  styleBox.hidden = part === 'skin'
+  styleList.dataset.part = part
+  if (!styleBox.hidden) {
+    document.querySelector('#style-heading').textContent = strings.stylesHeading(strings.partLabels[part])
+    const row = parts.indexOf(part) * 100 / (parts.length - 1)
+    styleList.innerHTML = strings.styles[part].map((name, index) => `
+      <button class="style-option" data-style="${index}" aria-pressed="${figure[part] === index}">
+        <span class="style-art" aria-hidden="true">
+          <span class="style-thumb" style="--preview-x:${index * 100 / (previewColumns - 1)}%;--preview-y:${row}%"></span>
+          <span class="style-check">${icon('check', 12)}</span>
+        </span>
+        <span class="style-name">${name}</span>
+      </button>`).join('')
+  }
+
+  const palette = group.palette || { hair: 'dye', skin: 'skin' }[part]
+  paletteNode.hidden = !palette
+  if (palette) {
+    paletteNode.innerHTML = `
+      <div class="palette-heading">
+        <h4 id="palette-label">${strings.paletteLabels[palette]}</h4>
+        <span>${strings.colors[palette][figure[palette]]}</span>
       </div>
-    </div>`).join('')
+      <div class="swatches" role="group" aria-labelledby="palette-label">
+        ${palettes[palette].map((color, index) => `<button class="swatch" data-palette="${palette}" data-color="${index}"
+          style="--swatch:${color}" title="${strings.colors[palette][index]}" aria-label="${strings.colors[palette][index]}"
+          aria-pressed="${figure[palette] === index}"></button>`).join('')}
+      </div>`
+  }
 }
+
+function selectGroup(group) {
+  activeGroup = group
+  paintEditor()
+  pickerTabs.querySelector(`[data-group="${group}"]`).focus({ preventScroll: true })
+}
+
+pickerTabs.addEventListener('keydown', event => {
+  const index = groups.indexOf(event.target.dataset.group)
+  if (index === -1) return
+  const target = {
+    ArrowLeft: (index + groups.length - 1) % groups.length,
+    ArrowRight: (index + 1) % groups.length,
+    Home: 0,
+    End: groups.length - 1
+  }[event.key]
+  if (target === undefined) return
+  event.preventDefault()
+  selectGroup(groups[target])
+})
 
 function setFigure(next) {
   figure = next
@@ -398,14 +466,18 @@ languageField.addEventListener('change', () => applyLanguage(languageField.value
 document.querySelector('#studio').addEventListener('click', async event => {
   const clicked = event.target.closest('button')
   if (!clicked) return
-  const { part, style, palette, color, action } = clicked.dataset
+  const { group, part, style, palette, color, action } = clicked.dataset
+  if (group) {
+    selectGroup(group)
+    return
+  }
   if (part) {
-    activePart = part
+    activeParts[activeGroup] = part
     paintEditor()
     partGrid.querySelector(`[data-part="${part}"]`).focus({ preventScroll: true })
   }
   if (style !== undefined) {
-    setFigure({ ...figure, [activePart]: Number(style) })
+    setFigure({ ...figure, [activeParts[activeGroup]]: Number(style) })
     styleList.querySelector(`[data-style="${style}"]`).focus({ preventScroll: true })
   }
   if (palette) {
