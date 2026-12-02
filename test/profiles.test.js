@@ -112,4 +112,6 @@ test('a verified contributor can publish and update a crawlable profile at one p
   assert.equal(moved.status, 308)
   assert.equal(moved.headers.get('Location'), 'https://crafter.contributor.langgenius.app/?lang=ja')
   assert.equal((await run(moved.headers.get('Location'), {}, settings)).status, 200)
+  const wildcardImage = await run(`https://crafter.contributor.langgenius.app/figures/crafter/${updated.revision}.jpg`, {}, settings)
+  assert.deepEqual(Buffer.from(await wildcardImage.arrayBuffer()), jpeg)
 })
