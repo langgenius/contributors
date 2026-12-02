@@ -2,7 +2,9 @@ import * as T from 'three'
 import { makeFigure, printBase } from './figurine.js'
 import { lightScene, mountRenderer } from './plaza.js'
 
-export function createStudio(node) {
+export function createStudio(node, logoSource) {
+  const logo = new Image()
+  logo.src = logoSource
   const scene = new T.Scene()
   lightScene(scene)
   const stand = printBase()
@@ -54,7 +56,7 @@ export function createStudio(node) {
       turntable.add(makeFigure(figure))
       render()
     },
-    async png() {
+    async png(badge) {
       const savedSize = renderer.getSize(new T.Vector2())
       const savedRatio = renderer.getPixelRatio()
       const savedAspect = camera.aspect
@@ -86,6 +88,20 @@ export function createStudio(node) {
         renderer.setPixelRatio(savedRatio)
         renderer.setSize(savedSize.x, savedSize.y, false)
         render()
+      }
+      await logo.decode()
+      const margin = 62
+      const logoWidth = 145
+      context.drawImage(logo, margin, margin, logoWidth, logoWidth * logo.naturalHeight / logo.naturalWidth)
+      if (badge) {
+        context.textAlign = 'right'
+        context.textBaseline = 'top'
+        context.fillStyle = '#4b557d'
+        context.font = '600 24px system-ui, sans-serif'
+        context.fillText(badge.label, size - margin, margin)
+        context.fillStyle = '#0033ff'
+        context.font = '750 56px system-ui, sans-serif'
+        context.fillText(`#${badge.number}`, size - margin, margin + 29)
       }
       return new Promise((resolve, reject) => image.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG could not be created')), 'image/png'))
     },

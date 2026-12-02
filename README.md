@@ -12,7 +12,7 @@ Mix five styles in each of nine categories, plus skin, hair, and outfit colors. 
 
 ![The 3D studio with a lavender-haired figure wearing headphones and the accessory controls open](docs/design/images/studio.webp)
 
-The X composer accepts the figure link. To attach an image to the post, download the PNG from the studio and upload it in X. The 80 mm STL includes a pedestal and opens in a 3D slicer as a single-color model.
+The X composer accepts the figure link. Download the PNG to share an image with the Dify logo and, after a matching lookup, your chronological contributor number. The 80 mm STL includes a pedestal and opens in a 3D slicer as a single-color model.
 
 <details>
 <summary>See the Japanese mobile layout</summary>

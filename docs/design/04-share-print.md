@@ -2,7 +2,7 @@
 
 ## Sharing
 
-Keep sharing in the studio. A compact versioned link carries the chosen parts, colors, language, and optional contributor handle in its fragment. Opening the link should restore the exact selection. If it includes a handle, fetch the original contribution record. X opens its composer with localized text and the link. A separate PNG download preserves the figure as an image.
+Keep sharing in the studio. A compact versioned link carries the chosen parts, colors, language, and optional contributor handle in its fragment. Opening the link should restore the exact selection. If it includes a handle, fetch the original contribution record. X opens its composer with localized text and the link. The 1080 px PNG download places the official Dify wordmark above the figure. For a contributor found in the complete index, it also shows their contributor number in the selected language. That number starts at 1 and follows the date of each person’s first indexed public contribution, with GitHub handles breaking timestamp ties. A figure without a complete index match can still be exported with the wordmark.
 
 ## Printing
 
@@ -16,5 +16,6 @@ English is the default. English, Simplified Chinese, and Japanese cover every la
 
 - A share link restores the same figure in a fresh browser session.
 - The X composer URL carries the visitor's language and figure link.
-- The PNG has the figure and plinth and the STL is a single closed mesh.
+- The PNG includes the Dify wordmark, figure, plinth, and the chronological number for contributors in the complete index.
+- The STL is a single closed mesh.
 - Switching language updates the current view without losing the selected parts or contributions.

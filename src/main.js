@@ -2,7 +2,7 @@ import { createPlaza, guestCount } from './plaza.js'
 import { initial, normalizeFigure, palettes, parts, randomFigure } from './figurine.js'
 import { createStudio } from './studio.js'
 import { icon } from './icons.js'
-import { contributionUrl, lookup, normalizeLogin } from './github.js'
+import { contributionUrl, contributorNumber, lookup, normalizeLogin } from './github.js'
 import { messages } from './locale.js'
 import { languages, makeShareUrl, readShareUrl, saveFile, xIntent } from './share.js'
 import './style.css'
@@ -11,7 +11,8 @@ const base = import.meta.env.BASE_URL
 const absoluteBase = new URL(base, location.href).href
 const repository = __SOURCE_REPOSITORY__
 const app = document.querySelector('#app')
-const wordmark = `<img src="${base}brand/dify.svg" alt="Dify"><span data-text="brand"></span>`
+const logoSource = `${base}brand/dify.svg`
+const wordmark = `<img src="${logoSource}" alt="Dify"><span data-text="brand"></span>`
 const text = key => `<span data-text="${key}"></span>`
 const button = (action, key, image, cls = 'soft') => `<button class="${cls}" data-action="${action}">${image ? icon(image, 17) : ''}${text(key)}</button>`
 
@@ -226,10 +227,11 @@ async function findContribution(login) {
   syncShare()
   if (!login) return
   try {
-    const index = await snapshot
-    const found = await lookup(login, repository, index?.repository === repository ? index : null, AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]))
+    const snapshotData = await snapshot
+    const index = snapshotData?.repository === repository ? snapshotData : null
+    const found = await lookup(login, repository, index, AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]))
     if (request.signal.aborted) return
-    contribution = found
+    contribution = found && { ...found, number: contributorNumber(index, found.login) }
     lookupState = found ? null : ['noContribution', login]
   } catch (error) {
     if (request.signal.aborted) return
@@ -260,7 +262,7 @@ try {
   document.querySelector('.scene-failure').hidden = false
 }
 try {
-  preview = createStudio(document.querySelector('#preview'))
+  preview = createStudio(document.querySelector('#preview'), logoSource)
 } catch {
   document.querySelector('.preview-failure').hidden = false
   document.querySelector('[data-action="png"]').disabled = true
@@ -445,9 +447,15 @@ document.querySelector('#studio').addEventListener('click', async event => {
     clicked.disabled = true
     status(action === 'stl' ? 'exporting' : 'savingPng')
     try {
-      const file = action === 'stl' ? await downloadSTL(figure) : await preview.png()
+      const number = contribution?.number
+      const badge = action === 'png' && number ? {
+        label: strings.contributorLabel,
+        number: new Intl.NumberFormat(language).format(number)
+      } : undefined
+      const pngStatus = number ? 'savedPng' : contribution ? 'savedPngIndex' : 'savedPngLookup'
+      const file = action === 'stl' ? await downloadSTL(figure) : await preview.png(badge)
       saveFile(file, name)
-      status(action === 'stl' ? 'exported' : 'savedPng')
+      status(action === 'stl' ? 'exported' : pngStatus)
     } catch {
       status('exportError')
     } finally {

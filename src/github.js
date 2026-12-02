@@ -41,6 +41,19 @@ export function contributionUrl(repository, event) {
   return `https://github.com/${repository}/${directories[event.kind]}/${event.ref}`
 }
 
+export function contributorNumber(index, login) {
+  const contributors = index?.contributors
+  const key = login.toLowerCase()
+  if (index?.complete !== true || !contributors || !Object.hasOwn(contributors, key)) return
+
+  const { date } = contributors[key]
+  let number = 1
+  for (const [otherLogin, other] of Object.entries(contributors)) {
+    if (other.date < date || (other.date === date && otherLogin < key)) number++
+  }
+  return number
+}
+
 async function github(path, signal) {
   const url = new URL(path, 'https://api.github.com')
   if (url.origin !== 'https://api.github.com') throw new Error('github')

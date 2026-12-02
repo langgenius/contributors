@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initial } from '../src/figurine.js'
+import { contributorNumber } from '../src/github.js'
 import { makeShareUrl, readShareUrl, xIntent } from '../src/share.js'
 import { printableSTL } from '../src/print.js'
 
@@ -12,6 +13,25 @@ test('figure links round-trip the complete selection, locale, and public handle'
   assert.deepEqual(readShareUrl(url.hash), { figure, login: 'crazywoola', language: 'ja' })
   assert.equal(readShareUrl('#figure=1zzzzzzzzzzzz'), null)
   assert.equal(new URL(xIntent('日本語', url)).searchParams.get('url'), url.href)
+})
+
+test('PNG contributor numbers use the complete history in chronological order', () => {
+  const index = {
+    complete: true,
+    contributors: {
+      alpha: { date: '2024-04-12T00:00:00Z', kind: 'pull', ref: '14' },
+      beta: { date: '2024-04-12T00:00:00Z', kind: 'issue', ref: '2' },
+      earlier: { date: '2024-04-11T00:00:00Z', kind: 'commit', ref: 'abcdef0' },
+      last: { date: '2024-04-13T00:00:00Z', kind: 'pull', ref: '1' }
+    }
+  }
+  assert.equal(contributorNumber(index, 'earlier'), 1)
+  assert.equal(contributorNumber(index, 'ALPHA'), 2)
+  assert.equal(contributorNumber(index, 'beta'), 3)
+  assert.equal(contributorNumber(index, 'last'), 4)
+  assert.equal(contributorNumber(index, 'live-only'), undefined)
+  assert.equal(contributorNumber({ ...index, complete: false }, 'alpha'), undefined)
+  assert.equal(contributorNumber(null, 'alpha'), undefined)
 })
 
 test('the print export is an outward, closed, connected 80 mm Z-up solid', () => {
