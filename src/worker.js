@@ -1,33 +1,40 @@
 import { launchCampaign, launchSources, milestones } from './launch.js'
+import { githubAuth } from './oauth.js'
+import { profilePage } from './profile-pages.js'
+import { profileHost, profileUrl, publishProfile } from './profiles.js'
 
 const maxEventBytes = 512
 const knownMilestones = Object.values(milestones).reduce((mask, value) => mask | value, 0)
 const visitPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const noStore = { 'Cache-Control': 'no-store' }
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "style-src-attr 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "worker-src 'self'",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "frame-src 'none'",
-  "frame-ancestors 'none'",
-  "form-action 'self'"
-].join('; ')
+function contentSecurityPolicy(url, env) {
+  const host = profileHost(env)
+  const hub = host && url.hostname.endsWith(`.${host}`) ? ` https://${host}` : ''
+  return [
+    "default-src 'self'",
+    `script-src 'self'${hub}`,
+    `style-src 'self'${hub}`,
+    "style-src-attr 'unsafe-inline'",
+    `img-src 'self' data: blob:${hub}`,
+    "worker-src 'self'",
+    `connect-src 'self'${hub}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "frame-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'self'"
+  ].join('; ')
+}
 
 function mediaType(message) {
   return message.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase()
 }
 
-function secureResponse(response) {
+function secureResponse(response, url, env) {
   const secured = new Response(response.body, response)
   secured.headers.set('X-Content-Type-Options', 'nosniff')
   if (mediaType(secured) === 'text/html') {
-    secured.headers.set('Content-Security-Policy', contentSecurityPolicy)
+    secured.headers.set('Content-Security-Policy', contentSecurityPolicy(url, env))
     secured.headers.set('X-Frame-Options', 'DENY')
     secured.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
     if (!secured.headers.has('Referrer-Policy')) secured.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -92,8 +99,12 @@ async function claims(request, env) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60' }
   try {
     if (request.method === 'HEAD') return new Response(null, { headers })
-    const { results } = await env.DB.prepare('SELECT login, figure FROM public_claims ORDER BY published_at DESC, login').all()
-    return Response.json(results.map(({ login, figure }) => ({ login, figure: JSON.parse(figure) })), { headers })
+    const { results } = await env.DB.prepare(`SELECT login, figure, slug, updated_at AS published_at FROM contributor_profiles
+      UNION ALL SELECT login, figure, NULL AS slug, published_at FROM public_claims
+      WHERE NOT EXISTS (SELECT 1 FROM contributor_profiles WHERE login = public_claims.login OR slug = public_claims.login)
+      ORDER BY published_at DESC, login`).all()
+    const origin = new URL(request.url).origin
+    return Response.json(results.map(({ login, figure, slug }) => ({ login, figure: JSON.parse(figure), ...(slug ? { url: profileUrl(env, origin, slug).href } : {}) })), { headers })
   } catch (error) {
     console.error({ event: 'claims_unavailable', message: error.message })
     return Response.json({ error: 'claims_unavailable' }, { status: 503, headers: noStore })
@@ -106,19 +117,31 @@ async function asset(request, env, url) {
   const image = new URL('/brand/share-preview.jpg', url).href
   return new HTMLRewriter()
     .on('meta[property="og:url"]', { element: element => element.setAttribute('content', new URL('/', url).href) })
+    .on('link[rel="canonical"]', { element: element => element.setAttribute('href', new URL('/', url).href) })
     .on('meta[property="og:image"], meta[name="twitter:image"]', { element: element => element.setAttribute('content', image) })
     .transform(response)
 }
 
-function route(request, env, url) {
+async function route(request, env, url) {
+  const profile = await profilePage(request, env, url)
+  if (profile) return profile
   if (url.pathname === '/api/claims') return claims(request, env)
   if (url.pathname === '/api/launch-events') return launchEvent(request, env, url)
+  if (url.pathname === '/api/profiles') return publishProfile(request, env, url)
+  if (url.pathname.startsWith('/api/github/')) return githubAuth(request, env, url)
   if (url.pathname.startsWith('/api/')) return new Response(null, { status: 404 })
   return asset(request, env, url)
 }
 
 export default {
   async fetch(request, env) {
-    return secureResponse(await route(request, env, new URL(request.url)))
+    const url = new URL(request.url)
+    try {
+      return secureResponse(await route(request, env, url), url, env)
+    } catch (error) {
+      console.error({ event: 'plaza_request_failed', message: error.message })
+      const response = Response.json({ error: 'publishingUnavailable' }, { status: 503, headers: noStore })
+      return secureResponse(response, url, env)
+    }
   }
 }

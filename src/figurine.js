@@ -1,35 +1,23 @@
 import * as T from 'three'
-import { colorFamilies, partColorFields, styles } from './options.js'
+import { partColorFields } from './options.js'
+import { palettes } from './selection.js'
+
+export { counts, fields, initial, legacyFields, normalizeFigure, overrideColorFields, palettes, parts, randomFigure } from './selection.js'
 
 export const pairedParts = new Set(['eyes', 'ears', 'arms', 'shoes'])
-export const counts = Object.fromEntries(Object.entries(styles).map(([part, options]) => [part, options.length]))
-export const parts = Object.keys(counts)
-const basePalettes = {
-  skin: ['#f8ceaa', '#ecab80', '#c7835e', '#a26448', '#754732', '#f3b19b'],
-  dye: ['#29253f', '#634035', '#873f32', '#ded0f7', '#263d73', '#e99343'],
-  outfit: ['#0033ff', '#e34077', '#8057e4', '#248574', '#eb9b22', '#f2f2ff', '#30374d', '#ec6756']
-}
-export const overrideColorFields = Object.keys(colorFamilies)
-export const palettes = {
-  ...basePalettes,
-  ...Object.fromEntries(overrideColorFields.map(key => [key, [null, ...basePalettes[colorFamilies[key]]]]))
-}
-export const legacyFields = [...parts, ...Object.keys(basePalettes)]
-export const fields = [...legacyFields, ...overrideColorFields]
-export const initial = { ...Object.fromEntries(fields.map(key => [key, 0])), skin: 1 }
-
-export function normalizeFigure(value) {
-  return Object.fromEntries(fields.map(key => {
-    const upper = counts[key] || palettes[key].length
-    return [key, Number.isInteger(value?.[key]) && value[key] >= 0 && value[key] < upper ? value[key] : initial[key]]
-  }))
-}
-
-export function randomFigure(random = Math.random, { independentColors = true } = {}) {
-  return { ...initial, ...Object.fromEntries((independentColors ? fields : legacyFields).map(key => [key, Math.floor(random() * (counts[key] || palettes[key].length))])) }
-}
-
 const sphere = new T.SphereGeometry(1, 20, 14)
+const longHairLocks = [-1, 1].map(side => {
+  const geometry = new T.SphereGeometry(1, 20, 24)
+  const vertices = geometry.attributes.position
+  for (let i = 0; i < vertices.count; i++) {
+    const drop = (1 - vertices.getY(i)) / 2
+    const sweep = 0.31 + 0.49 * Math.sin(drop * 2.03) + 0.09 * Math.sin(drop * 7.7)
+    const depth = 0.19 + 0.26 * Math.sin(drop * 2.42)
+    vertices.setXYZ(i, side * sweep + vertices.getX(i) * 0.225, 3.38 - drop * 1.95, depth + vertices.getZ(i) * 0.21)
+  }
+  geometry.computeVertexNormals()
+  return geometry
+})
 const loop = new T.TorusGeometry(1, 0.16, 10, 24)
 const button = new T.CylinderGeometry(1, 1, 1, 24)
 const skinWhite = '#fff4ed'
@@ -191,7 +179,14 @@ export function makeFigure(fig, { primitiveOnly = false } = {}) {
 
   blob(dye, 0, 2.83, -0.19, 0.769, 0.56, 0.53)
   const hairSizes = [[0.79, 0.48, 0.62], [0.80, 0.55, 0.64], [0.75, 0.39, 0.64], [0.83, 0.47, 0.64], [0.74, 0.57, 0.62], [0.92, 0.57, 0.61]]
-  if (external('hair', dye, [0, 3.02, 0.04], hairSizes[fig.hair])) {
+  if (fig.hair === 6) {
+    const fitted = external('hair', dye, [0, 2.48, -0.28], [0.83, 1.02, 0.49])
+    for (const [index, side] of sides.entries()) {
+      mesh(longHairLocks[index], dye, [0, 0, 0], [1, 1, 1])
+      blob(dye, side * 0.29, 3.18, 0.28, 0.45, 0.21, 0.39, side * -0.27)
+      if (!fitted) blob(dye, side * 0.38, 2.33, -0.42, 0.39, 0.93, 0.32, side * 0.08)
+    }
+  } else if (external('hair', dye, [0, 3.02, 0.04], hairSizes[fig.hair])) {
     blob(dye, 0, 3.03, 0.012, 0.695, 0.375, 0.557)
     if (fig.hair === 4) blob(dye, 0, 3.42, -0.035, 0.135, 0.104, 0.125)
     if (fig.hair === 5) for (const s of sides) blob(dye, s * 0.51, 3.381, -0.046, 0.148, 0.14, 0.15)

@@ -14,10 +14,11 @@ Keep the public roster read-only. Launch telemetry accepts bounded, same-origin 
 
 Use read-only job permissions and disable checkout credential persistence. Pin third-party actions to immutable commits. Keep those pins and npm dependencies current with Dependabot. Expose the production Cloudflare token only to the remote D1 and Worker deploy steps. Keep local environment files and Meshy receipts out of Git. Follow the repository security policy to report vulnerabilities privately.
 
-Before adding contributor subdomains, check that their browser policy permits the hub's viewer and model assets. Keep the OAuth callback's referrer policy intact.
+Serve the same browser policy on profile pages. Contributor subdomains can load the viewer, styles, images, and models from the configured hub origin. Keep the OAuth callback's referrer policy intact.
 
 ## Acceptance
 
 - The public source link appears in English, Simplified Chinese, and Japanese.
 - The production policy allows the 3D studio, style swatches, PNG and STL downloads, and public roster. Worker API status codes and cache headers stay intact.
+- Profile pages and contributor subdomains keep the 3D viewer and share images usable. OAuth redirects preserve their cookies and referrer policy.
 - The build continues to validate pull requests without accessing production Cloudflare credentials.

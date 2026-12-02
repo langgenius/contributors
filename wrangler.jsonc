@@ -5,6 +5,9 @@
   "compatibility_date": "2026-12-02",
   "workers_dev": true,
   "preview_urls": false,
+  "vars": {
+    "PROFILE_HOST": "contributor.langgenius.app"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -12,7 +15,10 @@
       "/",
       "/index",
       "/index.html",
-      "/api/*"
+      "/api/*",
+      "/figures/*",
+      "/robots.txt",
+      "/sitemap.xml"
     ]
   },
   "ratelimits": [
