@@ -1,4 +1,4 @@
-import { colors, paletteLabels, partLabels, styles } from './options.js'
+import { colorDefaults, colors, paletteLabels, partLabels, styles } from './options.js'
 
 const english = {
   brand: 'Contributor Plaza', studioNav: 'Studio', plazaNav: 'Plaza', nav: 'Main navigation', language: 'Language', skip: 'Skip to content',
@@ -44,7 +44,7 @@ const english = {
   savedPngLookup: 'PNG downloaded. Find your contribution to add your number.', savedPngIndex: 'PNG downloaded. Your number will appear once the full index includes your contribution.',
   exporting: 'Preparing the STL…', exported: 'STL downloaded.', exportError: 'Couldn’t download the file. Try again.',
   shareText: login => login ? 'I made a figure for my first contribution to Dify.' : 'I made a figure in the Dify Contributor Plaza.',
-  partLabels, styles, paletteLabels, colors
+  partLabels, styles, paletteLabels, colors, colorDefaults
 }
 
 const chinese = {
@@ -99,7 +99,11 @@ const chinese = {
     arms: ['自然垂下', '向外张开', '向前伸', '微抬', '向后摆'], shoes: ['运动鞋', '靴子', '滑板鞋', '一脚蹬', '木屐鞋', '登月靴'],
     extras: ['无', '眼镜', '发带', '蝴蝶结', '耳机', '斜挎包', '飞碟发夹']
   },
-  paletteLabels: { skin: '肤色', dye: '发色', outfit: '衣服颜色' },
+  paletteLabels: {
+    skin: '肤色', dye: '发色', eyeColor: '眼睛颜色', noseColor: '鼻子颜色', mouthColor: '嘴巴颜色', earColor: '耳朵颜色',
+    outfit: '衣服颜色', armColor: '袖子颜色', shoeColor: '鞋子颜色', accessoryColor: '配饰颜色'
+  },
+  colorDefaults: { style: '款式原色', skin: '随肤色', outfit: '随衣服颜色' },
   colors: { skin: ['象牙白', '蜜桃', '小麦', '赤铜', '深棕', '玫瑰粉'], dye: ['墨黑', '栗棕', '红棕', '丁香紫', '深蓝', '姜黄'], outfit: ['Dify 蓝', '覆盆子红', '鸢尾紫', '松绿', '琥珀', '粉笔白', '石墨灰', '珊瑚红'] }
 }
 
@@ -155,7 +159,11 @@ const japanese = {
     arms: ['自然に下ろす', '広げる', '前に出す', '少し上げる', '後ろに引く'], shoes: ['スニーカー', 'ブーツ', 'スケートシューズ', 'スリッポン', 'クロッグ', '宇宙ブーツ'],
     extras: ['なし', '眼鏡', 'ヘアバンド', 'リボン', 'ヘッドホン', 'ショルダーバッグ', 'UFOヘアピン']
   },
-  paletteLabels: { skin: '肌の色', dye: '髪の色', outfit: '服の色' },
+  paletteLabels: {
+    skin: '肌の色', dye: '髪の色', eyeColor: '目の色', noseColor: '鼻の色', mouthColor: '口の色', earColor: '耳の色',
+    outfit: '服の色', armColor: '袖の色', shoeColor: '靴の色', accessoryColor: '小物の色'
+  },
+  colorDefaults: { style: '元の色', skin: '肌の色に合わせる', outfit: '服の色に合わせる' },
   colors: { skin: ['アイボリー', 'ピーチ', '小麦色', 'コッパー', 'アンバー', 'ローズ'], dye: ['インク', '栗色', '赤茶', 'ライラック', 'ミッドナイト', 'ジンジャー'], outfit: ['Dify ブルー', 'ラズベリー', 'アイリス', 'パイングリーン', '琥珀', 'チョーク', 'グラファイト', 'コーラル'] }
 }
 

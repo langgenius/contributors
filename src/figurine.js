@@ -1,16 +1,22 @@
 import * as T from 'three'
-import { styles } from './options.js'
+import { colorFamilies, partColorFields, styles } from './options.js'
 
 export const pairedParts = new Set(['eyes', 'ears', 'arms', 'shoes'])
 export const counts = Object.fromEntries(Object.entries(styles).map(([part, options]) => [part, options.length]))
 export const parts = Object.keys(counts)
-export const palettes = {
+const basePalettes = {
   skin: ['#f8ceaa', '#ecab80', '#c7835e', '#a26448', '#754732', '#f3b19b'],
   dye: ['#29253f', '#634035', '#873f32', '#ded0f7', '#263d73', '#e99343'],
   outfit: ['#0033ff', '#e34077', '#8057e4', '#248574', '#eb9b22', '#f2f2ff', '#30374d', '#ec6756']
 }
-export const initial = { hair: 0, eyes: 0, nose: 0, mouth: 0, ears: 0, body: 0, arms: 0, shoes: 0, extras: 0, skin: 1, dye: 0, outfit: 0 }
-export const fields = [...parts, ...Object.keys(palettes)]
+export const overrideColorFields = Object.keys(colorFamilies)
+export const palettes = {
+  ...basePalettes,
+  ...Object.fromEntries(overrideColorFields.map(key => [key, [null, ...basePalettes[colorFamilies[key]]]]))
+}
+export const legacyFields = [...parts, ...Object.keys(basePalettes)]
+export const fields = [...legacyFields, ...overrideColorFields]
+export const initial = { ...Object.fromEntries(fields.map(key => [key, 0])), skin: 1 }
 
 export function normalizeFigure(value) {
   return Object.fromEntries(fields.map(key => {
@@ -19,8 +25,8 @@ export function normalizeFigure(value) {
   }))
 }
 
-export function randomFigure(random = Math.random) {
-  return Object.fromEntries(fields.map(key => [key, Math.floor(random() * (counts[key] || palettes[key].length))]))
+export function randomFigure(random = Math.random, { independentColors = true } = {}) {
+  return { ...initial, ...Object.fromEntries((independentColors ? fields : legacyFields).map(key => [key, Math.floor(random() * (counts[key] || palettes[key].length))])) }
 }
 
 const sphere = new T.SphereGeometry(1, 20, 14)
@@ -29,6 +35,9 @@ const button = new T.CylinderGeometry(1, 1, 1, 24)
 const skinWhite = '#fff4ed'
 const rubber = '#f0ecff'
 const pupil = '#232039'
+const extraColors = ['#242440', '#242440', '#ffd273', '#f6608f', '#b2c2ff', '#ffd273', '#63dac9']
+const shoeSizes = [[0.218, 0.205, 0.328], [0.215, 0.243, 0.34], [0.22, 0.155, 0.34], [0.212, 0.166, 0.326], [0.232, 0.142, 0.35], [0.23, 0.245, 0.342]]
+const shoeFloor = 0.052
 
 const materials = new Map()
 const assets = new Map()
@@ -42,11 +51,34 @@ function material(color) {
   return materials.get(color)
 }
 
+export function partColor(fig, part, selected = fig[partColorFields[part]]) {
+  const color = palettes[partColorFields[part]][selected]
+  if (color) return color
+  const skin = palettes.skin[fig.skin]
+  const outfit = palettes.outfit[fig.outfit]
+  switch (part) {
+    case 'eyes': return pupil
+    case 'nose': return new T.Color(skin).lerp(new T.Color('#ef9e8b'), 0.18).getStyle()
+    case 'mouth': return new T.Color(skin).lerp(new T.Color('#611e3e'), 0.72).getStyle()
+    case 'ears': return skin
+    case 'arms': return outfit
+    case 'shoes': return [rubber, new T.Color(outfit).multiplyScalar(0.44).getStyle(), rubber, outfit, '#ffca62', rubber][fig.shoes]
+    case 'extras': return extraColors[fig.extras]
+  }
+}
+
 export function makeFigure(fig, { primitiveOnly = false } = {}) {
   const figure = new T.Group()
-  const skin = palettes.skin[fig.skin]
-  const dye = palettes.dye[fig.dye]
-  const outfit = palettes.outfit[fig.outfit]
+  const skin = partColor(fig, 'skin')
+  const dye = partColor(fig, 'hair')
+  const outfit = partColor(fig, 'body')
+  const eyes = partColor(fig, 'eyes')
+  const ears = partColor(fig, 'ears')
+  const arms = partColor(fig, 'arms')
+  const shoeColor = partColor(fig, 'shoes')
+  const [sx, sy, sz] = shoeSizes[fig.shoes]
+  const legBottom = Math.max(0.37, shoeFloor + sy * 2 - 0.045)
+  const legHeight = (1.17 - legBottom) / 2
   const dark = new T.Color(outfit).multiplyScalar(0.44).getStyle()
   const sides = [-1, 1]
   function mesh(geometry, color, position, scale, turn = [0, 0, 0]) {
@@ -106,55 +138,50 @@ export function makeFigure(fig, { primitiveOnly = false } = {}) {
     const armPoses = [[0.57, 1.36, 0.00, 0.27], [0.67, 1.50, 0.04, 0.58], [0.56, 1.39, 0.19, -0.22], [0.59, 1.46, 0.07, 0.35], [0.60, 1.41, -0.10, 0.48]]
     const [ax, ay, az, angle] = armPoses[fig.arms]
     const handX = ax + Math.sin(angle) * 0.28
-    blob(dark, s * 0.25, 0.67, 0, 0.25, 0.48, 0.27, s * 0.06)
-    const fittedArm = external('arms', outfit, [s * ax, ay + 0.067, az], [0.21, 0.35, 0.23], [0, 0, s * angle], s)
-    blob(outfit, s * ax, ay + 0.10, az, ...(fittedArm ? [0.166, 0.305, 0.175] : [0.22, 0.39, 0.24]), s * angle)
+    blob(dark, s * 0.246, legBottom + legHeight, 0, 0.243, legHeight, 0.255, s * 0.06)
+    blob(dark, s * 0.271, 0.45, -0.028, 0.115, 0.27, 0.13)
+    const fittedArm = external('arms', arms, [s * ax, ay + 0.067, az], [0.21, 0.35, 0.23], [0, 0, s * angle], s)
+    blob(arms, s * ax, ay + 0.10, az, ...(fittedArm ? [0.166, 0.305, 0.175] : [0.22, 0.39, 0.24]), s * angle)
     blob(skin, s * handX, ay - (fig.arms === 4 && fittedArm ? 0.30 : 0.25), az + 0.012, 0.145, 0.17, 0.147, s * angle)
-    const shoeSizes = [[0.29, 0.19, 0.38], [0.30, 0.27, 0.34], [0.31, 0.16, 0.42], [0.27, 0.23, 0.32], [0.28, 0.17, 0.43], [0.30, 0.29, 0.38]]
-    const [sx, sy, sz] = shoeSizes[fig.shoes]
-    const shoeColor = [rubber, dark, rubber, outfit, '#ffca62', rubber][fig.shoes]
-    const fittedShoe = external('shoes', shoeColor, [s * 0.27, 0.23, 0.11], [sx, sy, sz], [0, s * 0.13, 0], s)
-    const sole = fig.shoes === 0 ? '#c3bdf4' : rubber
-    if (fittedShoe) {
-      blob(sole, s * 0.27, 0.115, 0.13, sx * 0.92, 0.064, sz * 0.87)
-    } else {
-      blob(shoeColor, s * 0.27, 0.23, 0.11, sx, sy, sz)
-      blob(sole, s * 0.27, 0.13, 0.16, sx * 1.01, 0.078, sz * 0.96)
+    const foot = [s * 0.282, shoeFloor + sy, 0.12]
+    if (!external('shoes', shoeColor, foot, [sx, sy, sz], [0, s * 0.095, 0], s)) {
+      blob(shoeColor, ...foot, sx, sy, sz)
+      blob(fig.shoes === 0 ? '#c3bdf4' : rubber, foot[0], shoeFloor + 0.053, 0.14, sx, 0.053, sz * 0.93)
       if (fig.shoes === 2 || fig.shoes === 4) blob(dark, s * 0.27, 0.30, 0.3, 0.2, 0.055, 0.11)
       if (fig.shoes === 5) blob(dark, s * 0.27, 0.42, 0.07, 0.254, 0.058, 0.26)
     }
 
     const earSizes = [[0.16, 0.23, 0.15], [0.20, 0.17, 0.16], [0.14, 0.28, 0.15], [0.20, 0.22, 0.15], [0.14, 0.17, 0.14], [0.24, 0.24, 0.15]]
-    if (!external('ears', skin, [s * 0.69, 2.52, 0.012], earSizes[fig.ears], [0, 0, s * -0.13], s)) {
-      blob(skin, s * 0.69, 2.52, 0.012, ...earSizes[fig.ears], s * -0.18)
+    if (!external('ears', ears, [s * 0.69, 2.52, 0.012], earSizes[fig.ears], [0, 0, s * -0.13], s)) {
+      blob(ears, s * 0.69, 2.52, 0.012, ...earSizes[fig.ears], s * -0.18)
       if (fig.ears === 4) blob('#ffca62', s * 0.745, 2.39, 0.095, 0.064, 0.086, 0.055)
-      if (fig.ears === 5) blob(skin, s * 0.835, 2.64, 0.012, 0.087, 0.18, 0.09, s * -0.75)
+      if (fig.ears === 5) blob(ears, s * 0.835, 2.64, 0.012, 0.087, 0.18, 0.09, s * -0.75)
     }
 
-    if (external('eyes', pupil, [s * 0.269, fig.eyes === 4 ? 2.588 : 2.54, 0.557], eyeSizes[fig.eyes], undefined, s)) continue
+    if (external('eyes', eyes, [s * 0.269, fig.eyes === 4 ? 2.588 : 2.54, 0.557], eyeSizes[fig.eyes], undefined, s)) continue
     if (fig.eyes === 3) {
-      for (let n = 0; n < 3; n++) blob(pupil, s * 0.265 + (n - 1) * 0.058, 2.55 - Math.abs(n - 1) * 0.031, 0.559, 0.061, 0.037, 0.042, 0)
+      for (let n = 0; n < 3; n++) blob(eyes, s * 0.265 + (n - 1) * 0.058, 2.55 - Math.abs(n - 1) * 0.031, 0.559, 0.061, 0.037, 0.042, 0)
       continue
     }
     if (fig.eyes === 5) {
       for (let i = 0; i < 5; i++) {
         const angle = i * Math.PI * 0.4
-        blob(pupil, s * 0.269 + Math.sin(angle) * 0.062, 2.54 + Math.cos(angle) * 0.062, 0.583, 0.041, 0.079, 0.046, -angle)
+        blob(eyes, s * 0.269 + Math.sin(angle) * 0.062, 2.54 + Math.cos(angle) * 0.062, 0.583, 0.041, 0.079, 0.046, -angle)
       }
       continue
     }
     if (fig.eyes === 1 || fig.eyes === 4) blob(skinWhite, s * 0.28, 2.53, 0.55, 0.145, fig.eyes === 1 ? 0.158 : 0.116, 0.082)
     const heights = [0.107, 0.117, 0.057, 0, 0.081]
-    blob(pupil, s * 0.266, 2.55, 0.574, fig.eyes === 2 ? 0.095 : 0.073, heights[fig.eyes], 0.07, s * (fig.eyes === 2 ? -0.24 : 0.12))
+    blob(eyes, s * 0.266, 2.55, 0.574, fig.eyes === 2 ? 0.095 : 0.073, heights[fig.eyes], 0.07, s * (fig.eyes === 2 ? -0.24 : 0.12))
     if (fig.eyes !== 2) blob(skinWhite, s * 0.263 - 0.017, 2.584, 0.634, 0.023, 0.032, 0.015)
-    if (fig.eyes === 4) blob(pupil, s * 0.29, 2.748, 0.535, 0.128, 0.041, 0.045, s * 0.26)
+    if (fig.eyes === 4) blob(eyes, s * 0.29, 2.748, 0.535, 0.128, 0.041, 0.045, s * 0.26)
   }
 
   const noseSizes = [[0.085, 0.066, 0.103], [0.112, 0.080, 0.115], [0.072, 0.114, 0.113], [0.118, 0.056, 0.092], [0.082, 0.093, 0.127]]
-  const noseColor = new T.Color(skin).lerp(new T.Color('#ef9e8b'), 0.18).getStyle()
+  const noseColor = partColor(fig, 'nose')
   if (!external('nose', noseColor, [0, 2.423, 0.583], noseSizes[fig.nose])) blob(noseColor, 0, 2.423, 0.583, ...noseSizes[fig.nose])
 
-  const mouthColor = new T.Color(skin).lerp(new T.Color('#611e3e'), 0.72).getStyle()
+  const mouthColor = partColor(fig, 'mouth')
   const mouthSizes = [[0.12, 0.04, 0.065], [0.15, 0.075, 0.063], [0.056, 0.059, 0.061], [0.12, 0.029, 0.059], [0.14, 0.055, 0.06]]
   if (!external('mouth', mouthColor, [0, 2.28, 0.543], mouthSizes[fig.mouth])) {
     blob(mouthColor, 0, 2.28, 0.543, ...mouthSizes[fig.mouth], fig.mouth === 3 ? 0.15 : 0)
@@ -203,13 +230,12 @@ export function makeFigure(fig, { primitiveOnly = false } = {}) {
   }
 
   if (fig.extras) {
-    const extraColors = ['#242440', '#242440', '#ffd273', '#f6608f', '#b2c2ff', '#ffd273', '#63dac9']
     const placements = [
       null, [[0, 2.55, 0.60], [0.575, 0.21, 0.105]], [[0, 2.91, 0.31], [0.77, 0.14, 0.36]],
       [[0.51, 3.07, 0.38], [0.22, 0.16, 0.13]], [[0, 2.77, -0.04], [0.83, 0.61, 0.47]],
       [[0.22, 1.22, 0.37], [0.29, 0.24, 0.14]], [[0.42, 3.04, 0.52], [0.30, 0.17, 0.17]]
     ]
-    const color = extraColors[fig.extras]
+    const color = partColor(fig, 'extras')
     if (!external('extras', color, ...placements[fig.extras])) {
       switch (fig.extras) {
         case 1:

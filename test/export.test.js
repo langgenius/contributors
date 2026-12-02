@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { initial } from '../src/figurine.js'
+import { counts, initial } from '../src/figurine.js'
 import { contributorNumber } from '../src/github.js'
 import { loadParts } from '../src/meshy.js'
 import { makeShareUrl, readShareUrl, xIntent } from '../src/share.js'
@@ -19,6 +19,13 @@ test('figure links round-trip the complete selection, locale, and public handle'
   const spaceUrl = makeShareUrl(url, space, 'crazywoola', 'zh-CN')
   assert.deepEqual(readShareUrl(spaceUrl.hash), { figure: space, login: 'crazywoola', language: 'zh-CN' })
   assert.deepEqual(readShareUrl('#figure=1000000000100').figure, initial)
+  const painted = { ...space, eyeColor: 7, noseColor: 3, mouthColor: 2, earColor: 4, armColor: 1, shoeColor: 8, accessoryColor: 5 }
+  const paintedUrl = makeShareUrl(url, painted, 'crazywoola', 'en')
+  const code = new URLSearchParams(paintedUrl.hash.slice(1)).get('figure')
+  assert.ok(code.startsWith('2'))
+  assert.deepEqual(readShareUrl(paintedUrl.hash), { figure: painted, login: 'crazywoola', language: 'en' })
+  assert.equal(readShareUrl(`#figure=${code.slice(0, -1)}z`), null)
+  assert.equal(readShareUrl(`#figure=${code.slice(0, -1)}`), null)
 })
 
 test('PNG contributor numbers use the complete history in chronological order', () => {
@@ -43,7 +50,8 @@ test('PNG contributor numbers use the complete history in chronological order', 
 test('the print export fuses installed parts into an outward, closed, connected 80 mm Z-up solid', async t => {
   const directory = new URL('../public/models/', import.meta.url)
   t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(new URL(new URL(url).pathname.split('/').at(-1), directory))))
-  for (const figure of [initial, { ...initial, hair: 4, arms: 1, ears: 4, extras: 4, shoes: 4 }, { ...initial, hair: 5, eyes: 5, ears: 5, body: 5, shoes: 5, extras: 6 }]) {
+  const footwear = Array.from({ length: counts.shoes }, (_, shoes) => ({ ...initial, shoes }))
+  for (const figure of [...footwear, { ...initial, hair: 4, arms: 1, ears: 4, extras: 4, shoes: 4 }, { ...initial, hair: 5, eyes: 5, ears: 5, body: 5, shoes: 5, extras: 6 }]) {
     assert.equal(await loadParts('https://example.test/', figure), figure.extras ? 9 : 8)
     const bytes = printableSTL(figure)
     const view = new DataView(bytes)

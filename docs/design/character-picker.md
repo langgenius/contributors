@@ -4,7 +4,9 @@
 
 Open the studio on Head and Hair. Use three tabs to switch between Head, Outfit, and Accessories. Head contains hair, eyes, nose, mouth, ears, and skin tone. Outfit contains clothes, arms, and shoes. Accessories opens directly to its styles. Each tab remembers the last part visited in it.
 
-Show the actual Meshy style as a thumbnail with a short name. A check mark and a border identify the selected style. Use only one palette at a time. Show hair color with hair, skin colors under Skin tone, and outfit color with outfit parts. Keep the figure visible while making choices on a tall phone. Shuffle and Reset still apply to the whole figure.
+Show the actual Meshy style as a thumbnail with a short name. A check mark and a border identify the selected style. Show one color palette for the active part. Hair, eyes, nose, mouth, ears, clothes, sleeves, shoes, and accessories can all be recolored. The skin tone control still sets the exposed skin. Independent palettes start with a swatch that matches the skin, matches the outfit, or uses the style's original color. Show the accessory palette when an accessory is worn and retain its color when the slot is temporarily empty.
+
+Keep the figure visible on tall phones. Update selected swatches and styles in place so the editor keeps keyboard focus and scroll position. Reset restores the whole figure. Shuffle can choose colors for the individual parts. Returning to a shared figure with the browser's Back button restores its shape and colors. Forward returns to the studio.
 
 ## Preview sheet
 
@@ -13,7 +15,7 @@ Render the thumbnails from the same assembled Meshy models and material palettes
 ## Acceptance
 
 - All 52 style choices can be selected, including the empty accessory slot.
-- Skin, hair, and outfit colors are reachable from the relevant category.
+- Each modeled part can be recolored independently. The active color is available by name to screen readers and remains selected when changing styles, tabs, or languages.
 - Switching tabs and languages preserves the figure and the last active part in each tab.
 - Tab, arrow keys, and Enter can operate the editor. The mobile layout works at 320 px.
-- Sharing, the Dify-branded PNG, and STL export use the selected figure.
+- Existing links and saved roster figures use their original color defaults. New links with independent colors restore those colors in the studio, plaza, and Dify-branded PNG. The STL uses the selected geometry for single-color printing.

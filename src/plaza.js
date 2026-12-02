@@ -77,7 +77,7 @@ export function createPlaza(node) {
   for (let i = 0; i < guestCount; i++) {
     const row = Math.floor(i / 14)
     const column = i % 14
-    const model = makeFigure(randomFigure(random), { primitiveOnly: true })
+    const model = makeFigure(randomFigure(random, { independentColors: false }), { primitiveOnly: true })
     const x = (column - 6.5) * 2.34 + (row % 2 ? 1.12 : 0) + (random() - 0.5) * 0.52
     const z = 7.0 - row * 2.70 + (random() - 0.5) * 0.7
     const scale = 0.83 + random() * 0.26

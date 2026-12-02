@@ -235,27 +235,52 @@
   {
     "part": "shoes",
     "index": 0,
-    "file": "shoes-0.glb"
+    "file": "shoes-0.glb",
+    "rotation": [
+      0,
+      1.5707963267948966,
+      0
+    ]
   },
   {
     "part": "shoes",
     "index": 1,
-    "file": "shoes-1.glb"
+    "file": "shoes-1.glb",
+    "rotation": [
+      0,
+      1.5707963267948966,
+      0
+    ]
   },
   {
     "part": "shoes",
     "index": 2,
-    "file": "shoes-2.glb"
+    "file": "shoes-2.glb",
+    "rotation": [
+      0,
+      1.5707963267948966,
+      0
+    ]
   },
   {
     "part": "shoes",
     "index": 3,
-    "file": "shoes-3.glb"
+    "file": "shoes-3.glb",
+    "rotation": [
+      0,
+      1.5707963267948966,
+      0
+    ]
   },
   {
     "part": "shoes",
     "index": 4,
-    "file": "shoes-4.glb"
+    "file": "shoes-4.glb",
+    "rotation": [
+      1.5707963267948966,
+      0,
+      0
+    ]
   },
   {
     "part": "shoes",

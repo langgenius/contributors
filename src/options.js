@@ -1,6 +1,6 @@
 export const pickerGroups = {
   head: { icon: 'hair', parts: ['hair', 'eyes', 'nose', 'mouth', 'ears', 'skin'] },
-  outfit: { icon: 'body', parts: ['body', 'arms', 'shoes'], palette: 'outfit' },
+  outfit: { icon: 'body', parts: ['body', 'arms', 'shoes'] },
   accessories: { icon: 'extras', parts: ['extras'] }
 }
 
@@ -18,7 +18,22 @@ export const styles = {
   extras: ['None', 'Glasses', 'Headband', 'Bow', 'Headphones', 'Satchel', 'UFO clip']
 }
 
-export const paletteLabels = { skin: 'Skin tone', dye: 'Hair color', outfit: 'Outfit color' }
+export const partColorFields = {
+  skin: 'skin', hair: 'dye', eyes: 'eyeColor', nose: 'noseColor', mouth: 'mouthColor', ears: 'earColor',
+  body: 'outfit', arms: 'armColor', shoes: 'shoeColor', extras: 'accessoryColor'
+}
+
+export const colorFamilies = {
+  eyeColor: 'outfit', noseColor: 'skin', mouthColor: 'outfit', earColor: 'skin',
+  armColor: 'outfit', shoeColor: 'outfit', accessoryColor: 'outfit'
+}
+
+export const paletteLabels = {
+  skin: 'Skin tone', dye: 'Hair color', eyeColor: 'Eye color', noseColor: 'Nose color', mouthColor: 'Mouth color', earColor: 'Ear color',
+  outfit: 'Clothing color', armColor: 'Sleeve color', shoeColor: 'Shoe color', accessoryColor: 'Accessory color'
+}
+
+export const colorDefaults = { style: 'Style default', skin: 'Match skin', outfit: 'Match clothes' }
 export const colors = {
   skin: ['Ivory', 'Peach', 'Tan', 'Copper', 'Umber', 'Rose'],
   dye: ['Ink', 'Chestnut', 'Auburn', 'Lilac', 'Midnight', 'Ginger'],

@@ -33,3 +33,5 @@ After reconciliation, `npm run meshy -- submit hair-0` starts only a missing pil
 Submit only one model per slot. Keep ambiguous submissions reserved locally and reconcile them through task history before attempting a replacement. The local workbench holds task IDs and unreviewed downloads. A checksum receipt binds each approved file to the downloaded Meshy result. The API key and signed download URLs stay out of repository files and command output.
 
 Fit untextured, self-contained GLBs to the existing attachment points. For the eyes, ears, arms, and feet, position the source as the positive-X side and use a reflected mesh on the negative-X side. Both faces must render with outward normals, including in the instanced plaza and print export.
+
+Review every shoe before seating it on the figure. Orient each source with toes toward positive Z and the sole below the upper. Fit and mirror each shoe at its ankle, keep both feet on the display base, and avoid a second sole cutting through the model. Review the shoes from the front and side with contrasting pants and run a closed-solid STL check for each footwear style.

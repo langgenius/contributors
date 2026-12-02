@@ -503,6 +503,8 @@ footer {
   .languages select { padding-left: 9px; }
   .hero-title { font-size: clamp(2.25rem, 11.5vw, 3.55rem); margin-bottom: 14px; }
   .hero-intro { margin-bottom: 19px; }
+  .swatches { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); width: min(100%, 270px); }
+  .swatch { width: 100%; min-height: 42px; }
   .lookup-controls { flex-wrap: wrap; }
   .handle-field { flex-basis: 130px; }
   .scene-marker, .stage-label { inset: 11px auto auto 11px; }

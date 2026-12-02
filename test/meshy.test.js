@@ -3,10 +3,11 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { Box3, Vector3 } from 'three'
-import { counts, initial, makeFigure, pairedParts } from '../src/figurine.js'
+import { Box3, Color, Vector3 } from 'three'
+import { counts, initial, makeFigure, pairedParts, palettes } from '../src/figurine.js'
 import { messages } from '../src/locale.js'
 import { loadParts } from '../src/meshy.js'
+import { partColorFields } from '../src/options.js'
 import { findPlazaTasks, inspectGLB, submitPreviews } from '../scripts/meshy-batch.mjs'
 import { identifyPrompt, jobs, pilotPrompt, previewRequest } from '../scripts/meshy-plan.mjs'
 
@@ -69,9 +70,25 @@ test('selecting any installed style replaces only its fitted Meshy part', async 
         assert.deepEqual(left.position.toArray(), [-right.position.x, right.position.y, right.position.z], slot)
         assert.notEqual(left.geometry, right.geometry, slot)
       }
+      if (part === 'shoes') {
+        const [left, right] = different.map(mesh => new Box3().setFromObject(mesh, true))
+        assert.ok(left.max.x < right.min.x, slot)
+        for (const shoe of [left, right]) assert.ok(Math.abs(shoe.min.y - 0.052) < 0.001, slot)
+      }
       const fallback = new Box3().setFromObject(makeFigure(selection, { primitiveOnly: true }), true)
       assert.ok(fallback.getSize(new Vector3()).toArray().every(size => Number.isFinite(size) && size > 0), slot)
     }
+  }
+
+  const selection = { ...initial, extras: 1, armColor: 1 }
+  const original = fitted(selection)
+  for (const part of Object.keys(counts)) {
+    const key = partColorFields[part]
+    const recolored = fitted({ ...selection, [key]: 3 })
+    const changes = recolored.filter((mesh, i) => mesh.material !== original[i].material)
+    assert.equal(changes.length, pairedParts.has(part) ? 2 : 1, part)
+    assert.ok(changes.every(mesh => mesh.material.color.equals(new Color(palettes[key][3]))), part)
+    assert.ok(recolored.every((mesh, i) => mesh.geometry === original[i].geometry), part)
   }
 })
 
@@ -142,7 +159,7 @@ test('installed GLB parts reflect asymmetric geometry and preserve face winding'
   })
   assert.equal(await loadParts('https://example.test/contributors/', initial), 1)
   const figure = makeFigure(initial)
-  const feet = figure.children.filter(mesh => mesh.position.y === 0.23)
+  const feet = figure.children.filter(mesh => mesh.geometry.type === 'BufferGeometry' && mesh.position.y < 0.5)
   assert.equal(feet.length, 2)
   assert.ok(feet[0].position.x < 0 && feet[1].position.x > 0)
   const original = feet[1].geometry.attributes.position

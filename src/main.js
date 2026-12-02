@@ -1,10 +1,10 @@
 import { createPlaza, guestCount } from './plaza.js'
-import { counts, initial, normalizeFigure, palettes, parts, randomFigure } from './figurine.js'
+import { counts, initial, normalizeFigure, palettes, partColor, parts, randomFigure } from './figurine.js'
 import { createStudio } from './studio.js'
 import { icon } from './icons.js'
 import { contributionIndex, contributionUrl, contributorNumber, lookup, normalizeLogin } from './github.js'
 import { messages } from './locale.js'
-import { pickerGroups } from './options.js'
+import { colorFamilies, partColorFields, pickerGroups } from './options.js'
 import { languages, makeShareUrl, readShareUrl, saveFile, xIntent } from './share.js'
 import { launchAttribution, launchCampaign, launchTracker } from './launch.js'
 import './style.css'
@@ -13,7 +13,7 @@ const base = import.meta.env.BASE_URL
 const absoluteBase = new URL(base, location.href).href
 const repository = __SOURCE_REPOSITORY__
 const app = document.querySelector('#app')
-const shared = readShareUrl(location.hash)
+let shared = readShareUrl(location.hash)
 const heroTitle = shared ? 'h2' : 'h1'
 const studioTitle = shared ? 'h1' : 'h2'
 const attribution = launchAttribution(new URL(location.href), shared)
@@ -292,9 +292,11 @@ function loadSnapshot() {
   return snapshot
 }
 
-async function loadSharedStory() {
+async function loadSharedStory(selection) {
   const index = await loadSnapshot()
-  sharedContribution = index?.complete ? await lookup(shared.login, repository, { index }) : null
+  const record = index?.complete ? await lookup(selection.login, repository, { index }) : null
+  if (shared !== selection || !viewingShare) return
+  sharedContribution = record
   sharedStatus = index?.complete ? 'sharedMissing' : 'indexUnavailable'
   renderSharedStory()
 }
@@ -379,7 +381,7 @@ function paintEditor() {
     document.querySelector('#style-heading').textContent = strings.stylesHeading(strings.partLabels[part])
     const row = parts.indexOf(part) * 100 / (parts.length - 1)
     styleList.innerHTML = strings.styles[part].map((name, index) => `
-      <button class="style-option" data-style="${index}" aria-pressed="${figure[part] === index}">
+      <button class="style-option" data-style="${index}">
         <span class="style-art" aria-hidden="true">
           <span class="style-thumb" style="--preview-x:${index * 100 / (previewColumns - 1)}%;--preview-y:${row}%"></span>
           <span class="style-check">${icon('check', 12)}</span>
@@ -388,19 +390,36 @@ function paintEditor() {
       </button>`).join('')
   }
 
-  const palette = group.palette || { hair: 'dye', skin: 'skin' }[part]
-  paletteNode.hidden = !palette
-  if (palette) {
-    paletteNode.innerHTML = `
-      <div class="palette-heading">
-        <h4 id="palette-label">${strings.paletteLabels[palette]}</h4>
-        <span>${strings.colors[palette][figure[palette]]}</span>
-      </div>
-      <div class="swatches" role="group" aria-labelledby="palette-label">
-        ${palettes[palette].map((color, index) => `<button class="swatch" data-palette="${palette}" data-color="${index}"
-          style="--swatch:${color}" title="${strings.colors[palette][index]}" aria-label="${strings.colors[palette][index]}"
-          aria-pressed="${figure[palette] === index}"></button>`).join('')}
-      </div>`
+  const palette = partColorFields[part]
+  const family = colorFamilies[palette]
+  const defaultLabel = strings.colorDefaults[part === 'arms' ? 'outfit' : family === 'skin' ? 'skin' : 'style']
+  const names = family ? [defaultLabel, ...strings.colors[family]] : strings.colors[palette]
+  paletteNode.innerHTML = `
+    <div class="palette-heading">
+      <h4 id="palette-label">${strings.paletteLabels[palette]}</h4>
+      <span id="selected-color"></span>
+    </div>
+    <div class="swatches" role="group" aria-labelledby="palette-label">
+      ${palettes[palette].map((color, index) => `<button class="swatch" data-palette="${palette}" data-color="${index}"
+        style="--swatch:${color || partColor(figure, part, index)}" title="${names[index]}" aria-label="${names[index]}"></button>`).join('')}
+    </div>`
+  syncEditorSelection()
+}
+
+function syncEditorSelection() {
+  const part = activeParts[activeGroup]
+  if (!styleBox.hidden) {
+    for (const choice of styleList.children) choice.setAttribute('aria-pressed', String(Number(choice.dataset.style) === figure[part]))
+  }
+  paletteNode.hidden = part === 'extras' && !figure.extras
+  if (paletteNode.hidden) return
+  const palette = partColorFields[part]
+  const selected = figure[palette]
+  for (const swatch of paletteNode.querySelectorAll('.swatch')) {
+    const index = Number(swatch.dataset.color)
+    if (index === 0 && colorFamilies[palette]) swatch.style.setProperty('--swatch', partColor(figure, part, index))
+    swatch.setAttribute('aria-pressed', String(index === selected))
+    if (index === selected) paletteNode.querySelector('#selected-color').textContent = swatch.title
   }
 }
 
@@ -427,7 +446,7 @@ pickerTabs.addEventListener('keydown', event => {
 function setFigure(next) {
   figure = next
   preview?.setFigure(figure)
-  paintEditor()
+  syncEditorSelection()
   syncShare()
 }
 
@@ -509,6 +528,41 @@ function applyLanguage(next) {
   syncShare()
 }
 
+function showSharedFigure(selection) {
+  shared = selection
+  viewingShare = true
+  sharedContribution = null
+  sharedStatus = selection.login ? 'looking' : undefined
+  sharedStory.hidden = false
+  studio.classList.add('shared-view')
+  document.querySelector('.hero').before(studio)
+  applyLanguage(selection.language)
+  setFigure(selection.figure)
+  preview?.reset()
+  if (selection.login) void loadSharedStory(selection)
+}
+
+function showEditor(keepFigure) {
+  if (!viewingShare) return
+  viewingShare = false
+  sharedStory.hidden = true
+  studio.classList.remove('shared-view')
+  document.querySelector('#roster').before(studio)
+  preview?.reset()
+  if (!keepFigure) setFigure({ ...initial })
+}
+
+window.addEventListener('hashchange', () => {
+  const selection = readShareUrl(location.hash)
+  if (selection) {
+    showSharedFigure(selection)
+    studio.scrollIntoView({ behavior: 'instant' })
+  } else if (location.hash === '#studio' && viewingShare) {
+    showEditor(history.state?.remix === true)
+    studio.scrollIntoView({ behavior: 'instant' })
+  }
+})
+
 function downloadSTL(model) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./print-worker.js', import.meta.url), { type: 'module' })
@@ -543,13 +597,12 @@ shareLink.addEventListener('click', () => trackLaunch('xIntent', language))
 
 app.addEventListener('click', event => {
   const editorLink = event.target.closest('a[href="#studio"]')
-  if (!viewingShare || !editorLink) return
-  viewingShare = false
-  sharedStory.hidden = true
-  studio.classList.remove('shared-view')
-  document.querySelector('#roster').before(studio)
-  preview?.reset()
-  if (editorLink.id !== 'remix-figure') setFigure({ ...initial })
+  if (!viewingShare || !editorLink || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  const remix = editorLink.id === 'remix-figure'
+  history.pushState({ remix }, '', '#studio')
+  showEditor(remix)
+  studio.scrollIntoView()
 })
 
 studio.addEventListener('click', async event => {
@@ -567,11 +620,9 @@ studio.addEventListener('click', async event => {
   }
   if (style !== undefined) {
     setFigure({ ...figure, [activeParts[activeGroup]]: Number(style) })
-    styleList.querySelector(`[data-style="${style}"]`).focus({ preventScroll: true })
   }
   if (palette) {
     setFigure({ ...figure, [palette]: Number(color) })
-    paletteNode.querySelector(`[data-palette="${palette}"][data-color="${color}"]`).focus({ preventScroll: true })
   }
   if (action === 'left') preview?.rotate(-Math.PI / 6)
   if (action === 'right') preview?.rotate(Math.PI / 6)
@@ -629,13 +680,12 @@ studio.addEventListener('click', async event => {
   }
 })
 
-if (shared) {
-  document.querySelector('.hero').before(studio)
-  if (shared.login) void loadSharedStory()
+if (shared) showSharedFigure(shared)
+else {
+  applyLanguage(language)
+  setFigure(figure)
 }
 if (attribution.source !== 'direct' || attribution.campaign) trackLaunch('view', language)
-applyLanguage(language)
-setFigure(figure)
 
 async function loadRoster() {
   try {

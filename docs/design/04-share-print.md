@@ -4,6 +4,8 @@
 
 Keep sharing in the studio. A compact versioned link carries the chosen parts, colors, language, and optional contributor handle in its fragment. Opening the link should restore the exact selection. If it includes a handle, fetch the original contribution record. X opens its composer with localized text and the link. The 1080 px PNG download places the official Dify wordmark above the figure. For a contributor found in the complete index, it also shows their contributor number in the selected language. That number starts at 1 and follows the date of each person’s first indexed public contribution, with GitHub handles breaking timestamp ties. A figure without a complete index match can still be exported with the wordmark.
 
+Version 1 stores the original shapes and the skin, hair, and clothing palettes. Version 2 appends the independent color choices. Existing version 1 links load with the original part colors. A link continues to use version 1 while all independent colors are set to their defaults.
+
 ## Printing
 
 Generate a binary STL in the browser from the assembled geometry. Fuse the parts, close interior cavities, and include a short pedestal so the feet have a single build surface. The export should stand 80 mm tall and use the Z axis for print height. Leave the figure uncolored in the STL. Let any visitor export a figure.

@@ -8,16 +8,16 @@ Look up your first public contribution, then make a 3D figure to mark it. [Dify 
 
 Enter a GitHub username to see their earliest public issue, pull request, or default-branch commit in Dify. The result links to the original GitHub record. The idea comes from [OpenDAL’s contributor pages](https://opendal.apache.org/community/contributors/laipz8200/).
 
-Build a figure in the Head, Outfit, and Accessories tabs. Preview each style and pick colors where they apply. Take the figure for a spin, join the current visit’s crowd, or share a link that opens with the same parts and colors. The studio is available in English, Simplified Chinese, and Japanese.
+Build a figure in the Head, Outfit, and Accessories tabs. Each part has its own color palette. Take the figure for a spin, join the current visit’s crowd, or share a link that opens with the same parts and colors. The studio is available in English, Simplified Chinese, and Japanese.
 
-![The 3D studio with a lavender-haired figure beside the hairstyle and hair color picker](docs/design/images/studio.webp)
+![The 3D studio showing a space-themed figure beside the footwear styles and shoe color palette](docs/design/images/studio.webp)
 
 The X composer accepts the figure link. A shared link opens the figure alongside the original GitHub contribution when indexed and gives visitors a way to find their own first contribution. Download the PNG to share an image with the Dify logo and, after a matching lookup, your chronological contributor number. The 80 mm STL includes a pedestal and opens in a 3D slicer as a single-color model.
 
 <details>
 <summary>See the Japanese mobile layout</summary>
 
-<img src="docs/design/images/mobile.webp" width="365" alt="The Japanese mobile page with the GitHub lookup above the 3D crowd"> <img src="docs/design/images/mobile-studio.webp" width="365" alt="The Japanese mobile studio with the 3D preview visible above the part controls">
+<img src="docs/design/images/mobile.webp" width="365" alt="The Japanese mobile page with the GitHub lookup above the 3D crowd"> <img src="docs/design/images/mobile-studio.webp" width="365" alt="The Japanese mobile studio with the figure visible above the footwear and color controls">
 
 </details>
 
