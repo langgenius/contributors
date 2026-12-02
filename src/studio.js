@@ -56,13 +56,14 @@ export function createStudio(node, logoSource) {
       turntable.add(makeFigure(figure))
       render()
     },
-    async png(badge) {
+    async png({ badge, caption } = {}) {
       const savedSize = renderer.getSize(new T.Vector2())
       const savedRatio = renderer.getPixelRatio()
       const savedAspect = camera.aspect
       const savedZ = camera.position.z
       const savedAngle = camera.quaternion.clone()
       const size = 1080
+      const sceneHeight = size - (caption ? 56 : 0)
       const image = document.createElement('canvas')
       image.width = image.height = size
       const context = image.getContext('2d')
@@ -73,8 +74,8 @@ export function createStudio(node, logoSource) {
       context.fillRect(0, 0, size, size)
       try {
         renderer.setPixelRatio(1)
-        renderer.setSize(size, size, false)
-        camera.aspect = 1
+        renderer.setSize(size, sceneHeight, false)
+        camera.aspect = size / sceneHeight
         camera.position.z = 7.9
         camera.lookAt(0, 1.7, 0)
         camera.updateProjectionMatrix()
@@ -102,6 +103,19 @@ export function createStudio(node, logoSource) {
         context.fillStyle = '#0033ff'
         context.font = '750 56px system-ui, sans-serif'
         context.fillText(`#${badge.number}`, size - margin, margin + 29)
+      }
+      if (caption) {
+        const footerY = sceneHeight + 19
+        context.textBaseline = 'middle'
+        context.textAlign = 'right'
+        context.fillStyle = '#4b557d'
+        context.font = '500 24px system-ui, sans-serif'
+        const detailWidth = Math.min(context.measureText(caption.detail).width, 430)
+        context.fillText(caption.detail, size - margin, footerY, detailWidth)
+        context.textAlign = 'left'
+        context.fillStyle = '#101739'
+        context.font = '650 26px system-ui, sans-serif'
+        context.fillText(caption.handle, margin, footerY, size - 2 * margin - detailWidth - 28)
       }
       return new Promise((resolve, reject) => image.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG could not be created')), 'image/png'))
     },

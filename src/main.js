@@ -205,9 +205,14 @@ let snapshot
 let preview
 let updatePlaza = () => {}
 
-function contributionDetails(record) {
+function contributionMetadata(record) {
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(record.date))
   const ref = record.kind === 'commit' ? record.ref.slice(0, 7) : `#${record.ref}`
+  return { date, ref }
+}
+
+function contributionDetails(record) {
+  const { date, ref } = contributionMetadata(record)
   const meta = Object.assign(document.createElement('p'), { className: 'result-meta' })
   const time = Object.assign(document.createElement('time'), { dateTime: record.date, textContent: date })
   meta.append(`${strings[record.kind]} ${ref} · `, time)
@@ -219,6 +224,16 @@ function contributionDetails(record) {
     rel: 'noopener noreferrer'
   })
   return [meta, link]
+}
+
+function pngDetails(record) {
+  if (!record) return
+  const { date, ref } = contributionMetadata(record)
+  const kind = record.kind === 'pull' ? 'PR' : strings[record.kind]
+  return {
+    badge: record.number ? { label: strings.contributorLabel, number: new Intl.NumberFormat(language).format(record.number) } : undefined,
+    caption: { handle: `@${record.login}`, detail: `${kind} ${ref} · ${date}` }
+  }
 }
 
 function renderResult() {
@@ -662,13 +677,8 @@ studio.addEventListener('click', async event => {
     clicked.disabled = true
     status(action === 'stl' ? 'exporting' : 'savingPng')
     try {
-      const number = contributor?.number
-      const badge = action === 'png' && number ? {
-        label: strings.contributorLabel,
-        number: new Intl.NumberFormat(language).format(number)
-      } : undefined
-      const pngStatus = number ? 'savedPng' : contributor ? 'savedPngIndex' : 'savedPngLookup'
-      const file = action === 'stl' ? await downloadSTL(figure) : await preview.png(badge)
+      const pngStatus = contributor?.number ? 'savedPng' : contributor ? 'savedPngIndex' : 'savedPngLookup'
+      const file = action === 'stl' ? await downloadSTL(figure) : await preview.png(pngDetails(contributor))
       saveFile(file, name)
       if (contributor) trackLaunch('completed', language)
       status(action === 'stl' ? 'exported' : pngStatus)
