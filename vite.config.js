@@ -15,8 +15,8 @@ function graduationDevelopmentApi() {
         if (url.pathname !== '/api/claims' && url.pathname !== graduationApiPath && !url.pathname.startsWith(graduationApiPath + '/')) return next()
         try {
           platform ??= import('wrangler').then(({ getPlatformProxy }) => getPlatformProxy({ remoteBindings: false }))
-          const { env } = await platform
-          const response = await worker.fetch(new Request(url, { method: req.method }), env)
+          const { env, ctx } = await platform
+          const response = await worker.fetch(new Request(url, { method: req.method }), env, ctx)
           res.writeHead(response.status, Object.fromEntries(response.headers))
           res.end(await response.text())
         } catch (error) {

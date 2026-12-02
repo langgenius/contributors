@@ -1,5 +1,7 @@
 import { versionLabel } from './graduation-data.js'
 import { houseMessages } from './graduation-house-messages.js'
+import { isGraduationTag } from './graduation-releases.js'
+import { repositoryPattern } from './github.js'
 import { icon } from './icons.js'
 import './graduation-house.css'
 
@@ -43,6 +45,7 @@ export function createGraduationHouse(trigger, language = 'zh-CN') {
     </label>
     <p class="lookup-help" role="status" aria-live="polite"></p>
     <button type="button" class="text-button" hidden>${strings.retry}</button>
+    <p class="lookup-help"><a class="text-link" id="house-notes" target="_blank" rel="noopener noreferrer" hidden>${strings.notes}</a></p>
     <ol class="house-records" aria-label="${strings.list}"></ol>
     <p class="lookup-help house-source">${strings.source}</p>`
   document.body.append(dialog)
@@ -51,6 +54,7 @@ export function createGraduationHouse(trigger, language = 'zh-CN') {
   const search = field.querySelector('input')
   const status = dialog.querySelector('[role="status"]')
   const retry = dialog.querySelector('.text-button')
+  const notes = dialog.querySelector('#house-notes')
   const list = dialog.querySelector('ol')
   let release
   let job
@@ -89,12 +93,8 @@ export function createGraduationHouse(trigger, language = 'zh-CN') {
       })
       if (request.signal.aborted) return
       const wait = Number(response.headers.get('Retry-After'))
-      let pending
-      if (response.status === 503 && Number.isFinite(wait) && wait > 0) {
-        message = strings.cooldown(Math.ceil(wait / 60))
-        retry.hidden = false
-        pending = true
-      } else {
+      let pending = response.status === 503 && Number.isFinite(wait) && wait > 0
+      if (!pending) {
         if (!response.ok) throw new Error('Missing merge records')
         const data = await response.json()
         if (request.signal.aborted) return
@@ -104,16 +104,20 @@ export function createGraduationHouse(trigger, language = 'zh-CN') {
               typeof item.title !== 'string' || !Number.isFinite(Date.parse(item.mergedAt)))) {
           throw new Error('Invalid merge records')
         }
-        records = data.records.sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt) || b.number - a.number)
         pending = data.status === 'pending'
-        message = pending ? strings.checking : ''
-        if (pending && wait >= 60) message = strings.resume(Math.ceil(wait / 60))
+        const verified = new Map((pending ? records : []).map(record => [record.number, record]))
+        for (const record of data.records) verified.set(record.number, record)
+        records = [...verified.values()].sort((a, b) => Date.parse(b.mergedAt) - Date.parse(a.mergedAt) || b.number - a.number)
       }
+      message = pending ? (records.length ? strings.preparingMore : strings.preparing) : ''
       render()
-      if (pending) timer = setTimeout(load, Math.max(1, Math.min(3600, wait || 3)) * 1000)
+      if (pending) {
+        const delay = Number.isFinite(wait) && wait > 0 ? wait : 3
+        timer = setTimeout(load, Math.max(1, Math.min(3600, delay)) * 1000)
+      }
     } catch {
       if (request.signal.aborted) return
-      message = strings.unavailable
+      message = records.length ? strings.refreshFailed : strings.unavailable
       retry.hidden = false
       render()
     }
@@ -137,6 +141,9 @@ export function createGraduationHouse(trigger, language = 'zh-CN') {
     close()
     release = next
     trigger.disabled = !next
+    notes.hidden = !(isGraduationTag(next?.tag) && repositoryPattern.test(next?.repository))
+    if (notes.hidden) notes.removeAttribute('href')
+    else notes.href = `https://github.com/${next.repository}/releases/tag/${encodeURIComponent(next.tag)}`
     records = []
     message = ''
     search.value = ''

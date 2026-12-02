@@ -8,6 +8,7 @@ import { createGraduationHouse } from './graduation-house.js'
 import { createClaimedAtlas, createGraduationAtlas, drawPortrait } from './graduation-atlas.js'
 import { loadPublicClaims } from './public-claims.js'
 import { loadGraduationManifest, loadGraduationSnapshot, observeGraduationManifest, resolveGraduationRelease, versionLabel } from './graduation-data.js'
+import { isGraduationTag } from './graduation-releases.js'
 
 const messages = graduationReleaseMessages(graduationLanguage)
 const get = id => document.getElementById(id)
@@ -17,6 +18,11 @@ const list = get('list')
 const search = get('search')
 const release = get('release')
 const status = get('status')
+const releaseLink = get('release-link')
+const archiveLink = get('release-archive')
+const chooseRelease = new Option(messages.chooseRelease)
+chooseRelease.disabled = true
+archiveLink.textContent = messages.archive
 const house = createGraduationHouse(get('open-house'), graduationLanguage)
 const scenes = createGraduationScenes(index => selectMember(index, true), () => house.open(), message => {
   status.textContent = message
@@ -94,9 +100,15 @@ function releaseHeading(entry) {
   return `Dify ${versionLabel(entry.tag)} · ${messages.published(date)}`
 }
 
+function showReleaseLinks(tag, repository = directory?.repository ?? __SOURCE_REPOSITORY__) {
+  const archive = `https://github.com/${repository}/releases`
+  archiveLink.href = archive
+  releaseLink.hidden = !tag
+  if (tag) releaseLink.href = `${archive}/tag/${encodeURIComponent(tag)}`
+}
+
 function showReleaseNotes(entry) {
-  const { repository, tag, contributors, countedCommits } = snapshot
-  get('release-link').href = `https://github.com/${repository}/releases/tag/${encodeURIComponent(tag)}`
+  const { contributors, countedCommits } = snapshot
   get('summary').textContent = `${releaseHeading(entry)} · ${messages.contributions(contributors.length, countedCommits)}`
   const prs = entry.prs || []
   const links = prs.map(({ number, url }) => {
@@ -144,6 +156,7 @@ function showRoster(data, entry) {
   selection.hidden = contributors.length === 0
   if (contributors.length) selectMember(selected)
   get('photo-panel').hidden = false
+  get('download').hidden = false
   get('release-notes').hidden = false
 }
 
@@ -203,29 +216,42 @@ function clearPhoto() {
   scenes.clear()
   house.setRelease(null)
   get('photo-panel').hidden = true
+  get('download').hidden = true
   get('release-notes').hidden = true
 }
 
 async function selectFromUrl() {
-  if (!directory) return
   const url = new URL(location.href)
   const requested = url.searchParams.get('release')
+  const pinned = isGraduationTag(requested) ? requested : null
+  if (!directory) {
+    showReleaseLinks(pinned)
+    if (!chooseRelease.isConnected) release.prepend(chooseRelease)
+    chooseRelease.selected = true
+    get('summary').textContent = pinned ? `Dify ${versionLabel(pinned)}` : ''
+    return
+  }
   const entry = resolveGraduationRelease(directory.releases, requested)
   const repository = directory.repository
   if (!entry) {
     pending?.controller.abort()
     pending = null
-    release.selectedIndex = -1
+    if (!chooseRelease.isConnected) release.prepend(chooseRelease)
+    chooseRelease.selected = true
     clearPhoto()
-    get('summary').textContent = ''
-    status.textContent = requested ? messages.unknownRelease(requested) : messages.noReleases
+    const preparing = directory.complete === false
+    showReleaseLinks(preparing ? pinned : null, repository)
+    get('summary').textContent = preparing && pinned ? `Dify ${versionLabel(pinned)}` : ''
+    status.textContent = preparing ? messages.catalogRetry : requested ? messages.unknownRelease(requested) : messages.noReleases
     return
   }
   if (requested && requested !== entry.tag) {
     url.searchParams.set('release', entry.tag)
     history.replaceState(null, '', url)
   }
+  chooseRelease.remove()
   release.value = requested ? entry.tag : ''
+  showReleaseLinks(entry.tag, repository)
   const key = JSON.stringify([repository, entry.tag, entry.base, entry.updatedAt])
   if (pending?.key === key) return
   pending?.controller.abort()
@@ -240,10 +266,11 @@ async function selectFromUrl() {
     status.textContent = messages.loadingRoster
   }
   try {
-    const result = await loadGraduationSnapshot(entry, repository, job.controller.signal, retryAfter => {
+    const result = await loadGraduationSnapshot(entry, repository, job.controller.signal, () => {
       if (pending !== job) return
-      status.textContent = retryAfter ? messages.rateLimited(Math.ceil(retryAfter / 60))
-        : messages.counting(versionLabel(entry.tag))
+      const tag = versionLabel(entry.tag)
+      const message = snapshot ? messages.refreshingPhoto : messages.preparingPhoto
+      status.textContent = message(tag)
     })
     if (pending !== job) return
     if (snapshot && JSON.stringify(snapshot) === JSON.stringify(result.snapshot)) {
@@ -280,25 +307,34 @@ list.addEventListener('click', event => {
 })
 
 async function loadDirectory() {
-  if (!directory) status.textContent = messages.loadingReleases
+  if (!directory) {
+    selectFromUrl()
+    status.textContent = messages.loadingReleases
+  }
   let next
   try {
     next = await loadGraduationManifest()
   } catch (error) {
     if (!directory) {
-      let message = error.retryAfter ? messages.catalogRetry : messages.catalogFailed
-      if (error.missingApi) {
-        message = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
-          ? messages.missingLocalApi : messages.missingApi
+      if (error.retryAfter) {
+        status.textContent = messages.catalogRetry
+      } else {
+        let message = messages.catalogFailed
+        if (error.missingApi) {
+          const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
+          message = local ? messages.missingLocalApi : messages.missingApi
+        }
+        retryStatus(message, refreshDirectory)
       }
-      retryStatus(message, refreshDirectory)
     }
     return error.retryAfter
   }
+  if (next.complete === false && directory && directory.complete !== false) return next.retryAfter
   if (!directory || JSON.stringify(directory.releases) !== JSON.stringify(next.releases)) syncOptions(next.releases)
   directory = next
   // Resolve against the current URL; the user may have switched during fetch.
   selectFromUrl()
+  return next.retryAfter
 }
 
 const refreshDirectory = observeGraduationManifest(loadDirectory, document, window)

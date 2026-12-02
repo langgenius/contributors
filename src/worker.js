@@ -152,7 +152,7 @@ async function releasePhotoAsset(request, env, pathname) {
   return env.ASSETS.fetch(request)
 }
 
-async function route(request, env, url) {
+async function route(request, env, url, ctx) {
   const profile = await profilePage(request, env, url)
   if (profile) return profile
   if (url.pathname === '/api/claims') return claims(request, env)
@@ -160,7 +160,7 @@ async function route(request, env, url) {
   if (url.pathname === '/api/profiles') return publishProfile(request, env, url)
   if (url.pathname.startsWith('/api/github/')) return githubAuth(request, env, url)
   if (url.pathname === graduationApiPath || url.pathname.startsWith(graduationApiPath + '/')) {
-    return graduationApi(request, env)
+    return graduationApi(request, env, ctx)
   }
   if (url.pathname.startsWith('/api/')) return new Response(null, { status: 404 })
   if (url.pathname === '/data/release-photos.json' || /^\/data\/release-photo-[^/]+\.json$/.test(url.pathname)) {
@@ -174,10 +174,10 @@ export default {
     if (!env.DB) return
     await getGraduationCatalog(env, { refresh: true })
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
     try {
-      return secureResponse(await route(request, env, url), url, env)
+      return secureResponse(await route(request, env, url, ctx), url, env)
     } catch (error) {
       console.error({ event: 'plaza_request_failed', message: error.message })
       const response = Response.json({ error: 'publishingUnavailable' }, { status: 503, headers: noStore })

@@ -42,6 +42,8 @@ Vite development uses GitHub’s public endpoints if a complete static index is 
 
 Production contribution lookups use the published snapshot. Recent contributions appear after the next successful scheduled deployment. See [contribution lookup availability](docs/design/contribution-availability.md) for the launch checks.
 
+The Release page ships with the full GitHub release directory and prepared class photos for the three most recent stable releases and the featured releases. Older photos are saved in D1 as they are prepared. Release notes stay available while a photo is being prepared. See [Release availability and plaza framing](docs/design/release-reliability.md).
+
 The [community launch plan](docs/design/community-launch.md) covers social previews, launch metrics, and how to prepare the first curated figures. Use the [tracked Dify homepage link for the X announcement](https://dify.ai/?utm_source=x&utm_medium=organic_social&utm_campaign=contributor_plaza_launch&utm_content=launch_post).
 
 To test the complete app locally, run:

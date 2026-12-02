@@ -35,10 +35,16 @@ document.querySelector('#app').innerHTML = `
           ${icon('globe', 17)}
           <select id="release" disabled></select><i aria-hidden="true"></i>
         </span>
-        <button class="primary" type="button" id="download" disabled>${icon('download', 17)}${view.download}</button>
+        <button class="primary" type="button" id="download" disabled hidden>${icon('download', 17)}${view.download}</button>
       </div>
     </div>
-    <p class="lookup-help" id="status" role="status"></p>
+    <div class="graduation-availability">
+      <p class="lookup-help" id="status" role="status"></p>
+      <div class="graduation-sources">
+        <a class="text-link" id="release-link" hidden>${view.notes}</a>
+        <a class="text-link" id="release-archive"></a>
+      </div>
+    </div>
     <div id="photo-panel" class="studio-grid graduation-grid" hidden>
       <figure class="graduation-photo">
         <div class="workbench-header graduation-scene-tools">
@@ -86,7 +92,6 @@ document.querySelector('#app').innerHTML = `
         <p class="lookup-help" id="release-pr-links"></p>
       </details>
       <a class="text-link" id="compare">${view.compare}</a>
-      <a class="text-link" id="release-link">${view.notes}</a>
     </div>
   </main>`
 

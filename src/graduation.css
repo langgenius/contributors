@@ -1,6 +1,9 @@
 .graduation-toolbar { flex-wrap: wrap; }
 .graduation-toolbar .studio-buttons { align-items: center; }
-.graduation #status:empty { margin: 0; }
+.graduation-availability { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-top: 12px; }
+.graduation-availability #status { margin: 0; }
+.graduation-availability #status:empty { display: none; }
+.graduation-sources { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .875rem; }
 
 .graduation-photo {
   margin: 0;
