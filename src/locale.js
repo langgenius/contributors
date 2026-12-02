@@ -12,7 +12,7 @@ const english = {
   studioIntro: 'Pick a look, give it a spin, and take your place in the plaza.',
   preview: 'Figurine preview', left: 'Turn left', right: 'Turn right', drag: 'Drag to spin',
   build: 'Build your figure', shuffle: 'Shuffle', reset: 'Reset', figureParts: 'Figure parts',
-  stylesHeading: part => `${part} styles`, join: 'Join the plaza', roster: 'Who’s here?',
+  stylesHeading: part => `${{ Eyes: 'Eye', Ears: 'Ear', Arms: 'Arm', Feet: 'Footwear', Accessories: 'Accessory' }[part] || part} styles`, join: 'Join the plaza', roster: 'Who’s here?',
   rosterLoading: 'Loading the public roster…', rosterUnavailable: 'The public roster is unavailable right now.',
   emptyRoster: 'The sample crowd is here. There are no public claims yet.', thisVisit: 'this visit',
   badLogin: 'Enter a valid GitHub username.', looking: 'Looking up your first contribution…',

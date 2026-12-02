@@ -1,7 +1,9 @@
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { fitMesh } from '../src/meshy.js'
 import { cost, identifyPrompt, jobs, previewRequest } from './meshy-plan.mjs'
@@ -34,6 +36,36 @@ export function meshyClient(key) {
     })
     if (!response.ok) throw new MeshyResponseError(response.status)
     return response.json()
+  }
+}
+
+function meshyCLIClient() {
+  const run = promisify(execFile)
+  return async (path, body) => {
+    const url = new URL(path, 'https://api.meshy.ai')
+    const [, version, resource] = url.pathname.match(/^\/openapi\/(v[12])(\/.*)$/) || []
+    if (!version) throw new Error('Unsupported Meshy API path.')
+    const args = ['exec', '--yes', '--package', 'meshy-cli@0.8.9', '--', 'meshy', 'api', body ? 'POST' : 'GET', resource, `--${version}`, '--json', '--no-update-check']
+    if (url.search) args.push('--params', JSON.stringify(Object.fromEntries(url.searchParams)))
+    if (body) args.push('--data', JSON.stringify(body))
+    let stdout
+    try {
+      ({ stdout } = await run('npm', args, { timeout: 45_000, maxBuffer: 8 * 1024 * 1024 }))
+    } catch (error) {
+      stdout = error.stdout
+    }
+    let reply
+    try {
+      reply = JSON.parse(stdout)
+    } catch {
+      throw new Error('Meshy CLI returned no usable response.')
+    }
+    if (!reply.ok) {
+      const status = reply.error?.http_status ?? reply.error?.details?.http_status
+      if (Number.isInteger(status)) throw new MeshyResponseError(status)
+      throw new Error(`Meshy CLI request failed (${reply.error?.code || 'unknown error'}).`)
+    }
+    return reply.result.body
   }
 }
 
@@ -119,7 +151,15 @@ export async function inspectGLB(data, rotation = [0, 0, 0]) {
 async function download(request, matches, job, requestedId) {
   const successful = (matches.get(job.slot) || []).filter(task => task.status === 'SUCCEEDED' && (!requestedId || task.id === requestedId))
   if (successful.length !== 1) throw new Error(`Expected one successful Meshy task for ${job.slot}. Supply its ID if more than one exists.`)
-  const { model_urls } = await request(`${endpoint}/${successful[0].id}`)
+  const taskId = successful[0].id
+  const stageFile = resolve(workbench, `${job.slot}.glb`)
+  const receiptFile = resolve(workbench, `${job.slot}.receipt.json`)
+  const previous = await readFile(receiptFile, 'utf8').then(JSON.parse).catch(() => null)
+  if (previous?.id === taskId) {
+    const existing = await readFile(stageFile).catch(() => null)
+    if (existing && previous.sha256 === sha256(existing)) return
+  }
+  const { model_urls } = await request(`${endpoint}/${taskId}`)
   const url = new URL(model_urls?.glb)
   if (url.protocol !== 'https:' || !assetHosts.has(url.hostname)) throw new Error('Meshy returned an unexpected GLB host.')
   let response
@@ -132,9 +172,8 @@ async function download(request, matches, job, requestedId) {
   const data = Buffer.from(await response.arrayBuffer())
   await inspectGLB(data)
   await mkdir(workbench, { recursive: true })
-  const stageFile = resolve(workbench, `${job.slot}.glb`)
   await writeFile(stageFile, data)
-  await writeFile(resolve(workbench, `${job.slot}.receipt.json`), JSON.stringify({ id: successful[0].id, sha256: sha256(data) }))
+  await writeFile(receiptFile, JSON.stringify({ id: taskId, sha256: sha256(data) }))
   console.log(`Staged ${stageFile}`)
 }
 
@@ -177,10 +216,11 @@ async function main([command, slot, ...args]) {
     await approve(job, args.length ? args.map(Number) : undefined)
     return
   }
-  if (!['status', 'submit', 'download'].includes(command) || (command !== 'status' && !job && !(command === 'submit' && slot === 'all'))) {
-    throw new Error('Usage: npm run meshy -- plan | status | submit <slot|all> | download <slot> [task-id] | approve <slot> [rx ry rz]')
+  const batch = slot === 'all' && ['submit', 'download'].includes(command)
+  if (!['status', 'submit', 'download'].includes(command) || (command !== 'status' && !job && !batch)) {
+    throw new Error('Usage: npm run meshy -- plan | status | submit <slot|all> | download <slot|all> [task-id] | approve <slot> [rx ry rz]')
   }
-  const request = meshyClient(process.env.MESHY_API_KEY)
+  const request = process.env.MESHY_USE_CLI === '1' ? meshyCLIClient() : meshyClient(process.env.MESHY_API_KEY)
   const matches = await findPlazaTasks(request)
   if (command === 'status') {
     for (const item of jobs) {
@@ -189,7 +229,19 @@ async function main([command, slot, ...args]) {
       console.log(`${item.slot.padEnd(9)} ${state?.map(task => `${task.status} ${task.id}`).join(', ') || (previous ? `UNCONFIRMED ${previous.id || ''}` : 'MISSING')}`)
     }
   }
-  if (command === 'download') await download(request, matches, job, args[0])
+  if (command === 'download') {
+    if (job) {
+      await download(request, matches, job, args[0])
+    } else {
+      const ready = jobs.filter(item => matches.get(item.slot)?.some(task => task.status === 'SUCCEEDED'))
+      for (let i = 0; i < ready.length; i += 4) {
+        await Promise.all(ready.slice(i, i + 4).map(item => download(request, matches, item).catch(error => {
+          throw new Error(`${item.slot}: ${error.message}`)
+        })))
+      }
+      console.log(`Staged ${ready.length} of ${jobs.length} slots.`)
+    }
+  }
   if (command === 'submit') {
     if (slot !== 'hair-0' && !(await readManifest()).some(entry => entry.file === 'hair-0.glb')) {
       throw new Error('Install the reviewed pilot before submitting other slots.')

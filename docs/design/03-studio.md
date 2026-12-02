@@ -10,7 +10,7 @@ Use a pale periwinkle stage on a subtle grid and place the figure on a round dis
 
 ## Asset contract
 
-Each part has five modeled styles. Accessories include five styles and a blank option. The same part selection and color values drive the scene and the later exports. Optional Meshy T2 GLBs follow a small asset manifest. They use established anchors and palettes. The built-in geometry keeps every selection usable while the asset pack is being generated or when a GLB cannot load.
+Each part has five modeled styles. Accessories include five styles and a blank option. The same part selection and color values drive the scene and the later exports. Meshy T2 GLBs follow a small asset manifest. They use established anchors and palettes. The built-in geometry keeps every selection usable while the asset pack loads or when a GLB cannot load.
 
 ## Acceptance
 

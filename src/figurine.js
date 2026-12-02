@@ -1,8 +1,8 @@
 import * as T from 'three'
 
-export const parts = ['hair', 'eyes', 'nose', 'mouth', 'ears', 'body', 'arms', 'shoes', 'extras']
 export const pairedParts = new Set(['eyes', 'ears', 'arms', 'shoes'])
 export const counts = { hair: 5, eyes: 5, nose: 5, mouth: 5, ears: 5, body: 5, arms: 5, shoes: 5, extras: 6 }
+export const parts = Object.keys(counts)
 export const palettes = {
   skin: ['#f8ceaa', '#ecab80', '#c7835e', '#a26448', '#754732', '#f3b19b'],
   dye: ['#29253f', '#634035', '#873f32', '#ded0f7', '#263d73', '#e99343'],
@@ -95,21 +95,25 @@ export function makeFigure(fig, { primitiveOnly = false } = {}) {
     }
   }
 
+  const eyeSizes = [[0.095, 0.128, 0.085], [0.119, 0.137, 0.09], [0.119, 0.054, 0.08], [0.115, 0.06, 0.081], [0.11, 0.148, 0.087]]
   for (const s of sides) {
     const armPoses = [[0.57, 1.36, 0.00, 0.27], [0.67, 1.50, 0.04, 0.58], [0.56, 1.39, 0.19, -0.22], [0.59, 1.46, 0.07, 0.35], [0.60, 1.41, -0.10, 0.48]]
     const [ax, ay, az, angle] = armPoses[fig.arms]
     const handX = ax + Math.sin(angle) * 0.28
     blob(dark, s * 0.25, 0.67, 0, 0.25, 0.48, 0.27, s * 0.06)
-    if (!external('arms', outfit, [s * ax, ay + 0.10, az], [0.22, 0.39, 0.24], [0, 0, s * angle], s)) {
-      blob(outfit, s * ax, ay + 0.10, az, 0.22, 0.39, 0.24, s * angle)
-    }
+    const fittedArm = external('arms', outfit, [s * ax, ay + 0.067, az], [0.21, 0.35, 0.23], [0, 0, s * angle], s)
+    blob(outfit, s * ax, ay + 0.10, az, ...(fittedArm ? [0.166, 0.305, 0.175] : [0.22, 0.39, 0.24]), s * angle)
     blob(skin, s * handX, ay - 0.25, az + 0.012, 0.145, 0.17, 0.147, s * angle)
     const shoeSizes = [[0.29, 0.19, 0.38], [0.30, 0.27, 0.34], [0.31, 0.16, 0.42], [0.27, 0.23, 0.32], [0.28, 0.17, 0.43]]
     const [sx, sy, sz] = shoeSizes[fig.shoes]
     const shoeColor = [rubber, dark, rubber, outfit, '#ffca62'][fig.shoes]
-    if (!external('shoes', shoeColor, [s * 0.27, 0.23, 0.11], [sx, sy, sz], [0, s * 0.13, 0], s)) {
+    const fittedShoe = external('shoes', shoeColor, [s * 0.27, 0.23, 0.11], [sx, sy, sz], [0, s * 0.13, 0], s)
+    const sole = fig.shoes === 0 ? '#c3bdf4' : rubber
+    if (fittedShoe) {
+      blob(sole, s * 0.27, 0.115, 0.13, sx * 0.92, 0.064, sz * 0.87)
+    } else {
       blob(shoeColor, s * 0.27, 0.23, 0.11, sx, sy, sz)
-      blob(fig.shoes === 0 ? '#c3bdf4' : rubber, s * 0.27, 0.13, 0.16, sx * 1.01, 0.078, sz * 0.96)
+      blob(sole, s * 0.27, 0.13, 0.16, sx * 1.01, 0.078, sz * 0.96)
       if (fig.shoes === 2 || fig.shoes === 4) blob(dark, s * 0.27, 0.30, 0.3, 0.2, 0.055, 0.11)
     }
 
@@ -119,7 +123,7 @@ export function makeFigure(fig, { primitiveOnly = false } = {}) {
       if (fig.ears === 4) blob('#ffca62', s * 0.745, 2.39, 0.095, 0.064, 0.086, 0.055)
     }
 
-    if (external('eyes', pupil, [s * 0.269, 2.54, 0.557], [0.104, 0.132, 0.09], undefined, s)) continue
+    if (external('eyes', pupil, [s * 0.269, fig.eyes === 4 ? 2.588 : 2.54, 0.557], eyeSizes[fig.eyes], undefined, s)) continue
     if (fig.eyes === 3) {
       for (let n = 0; n < 3; n++) blob(pupil, s * 0.265 + (n - 1) * 0.058, 2.55 - Math.abs(n - 1) * 0.031, 0.559, 0.061, 0.037, 0.042, 0)
       continue
@@ -145,7 +149,9 @@ export function makeFigure(fig, { primitiveOnly = false } = {}) {
 
   blob(dye, 0, 2.83, -0.19, 0.769, 0.56, 0.53)
   const hairSizes = [[0.79, 0.48, 0.62], [0.80, 0.55, 0.64], [0.75, 0.39, 0.64], [0.83, 0.47, 0.64], [0.74, 0.57, 0.62]]
-  if (!external('hair', dye, [0, 3.02, 0.04], hairSizes[fig.hair])) {
+  if (external('hair', dye, [0, 3.02, 0.04], hairSizes[fig.hair])) {
+    blob(dye, 0, 3.03, 0.012, 0.695, 0.375, 0.557)
+  } else {
     switch (fig.hair) {
       case 1:
         for (let n = 0; n < 9; n++) {

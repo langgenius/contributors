@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -29,6 +29,15 @@ test('the approved plan covers every modeled style in exactly 45 T2 previews', (
     target_formats: ['glb'],
     prompt: jobs[0].prompt
   })
+})
+
+test('every shipped Meshy choice has a loadable GLB', async () => {
+  const file = new URL('../public/models/meshy-parts.json', import.meta.url)
+  const manifest = JSON.parse(await readFile(file, 'utf8'))
+  assert.deepEqual(manifest.map(entry => entry.file).sort(), jobs.map(job => `${job.slot}.glb`).sort())
+  for (const { file: model, rotation } of manifest) {
+    await inspectGLB(await readFile(new URL(model, file)), rotation)
+  }
 })
 
 test('a known pilot or an ambiguous prior submit never creates a duplicate', async () => {

@@ -24,15 +24,15 @@ GitHub Actions validates pull requests without deployment credentials. The main 
 | --- | --- |
 | Cloudflare SRE | Choose the organization account and provision the Worker and D1 database named `dify-contributor-plaza`. Supply the D1 UUID to replace the local placeholder in `wrangler.jsonc`. The UUID is configuration, while the deployment token is a secret. |
 | Cloudflare SRE | Issue a CI token scoped to the target account with Workers script deployment and D1 write permissions. The workflow applies migrations directly, so it needs D1 write access. A token for updating an existing Worker can use Workers Editor. Creating the Worker for the first time requires a product-level Workers Admin. |
-| GitHub maintainer | Create the `production` environment. Set the `CLOUDFLARE_ACCOUNT_ID` variable and the `CLOUDFLARE_API_TOKEN` secret, then restrict production deployments to `main`. Use the team's usual reviewers if approvals are required. |
+| GitHub maintainer | Create the `production` environment. Set the `CLOUDFLARE_ACCOUNT_ID` variable and the `CLOUDFLARE_API_TOKEN` secret, then restrict production deployments to `main`. Use the team's usual reviewers if approvals are required. Environment approvals apply to scheduled refreshes as well. |
 | Cloudflare SRE | Confirm the account has a `workers.dev` subdomain for the first smoke test. After deployment, check the homepage and `GET /api/claims`, then confirm Workers Logs show no database errors. |
 
 GitHub's built-in token reads public `langgenius/dify` contribution data during indexing. The Worker has no GitHub OAuth secret, Meshy key, or Cloudflare API token at runtime.
 
-When the final hostname is known, SRE confirms an active Cloudflare zone and attaches it as a Worker Custom Domain. The identity changing the route needs Workers Routes Write for that zone. Cloudflare creates the DNS record and certificate. Smoke-test the hostname before changing any public links.
+When the final hostname is known, SRE confirms an active Cloudflare zone and attaches it as a Worker Custom Domain. The identity changing the route needs Workers Routes Write for that zone. Record the hostname in Wrangler's `routes` with `custom_domain: true`. Cloudflare creates the DNS record and certificate. Smoke-test the hostname before changing any public links.
 
 ## Curate the roster
 
 A maintainer can insert or update reviewed, public entries with D1 via the dashboard or a parameterized internal tool. The `figure` column stores the part and palette selection object used by the share link. The login is unique without regard to case. The app exposes only the login and figure. Nothing in the public UI writes to D1.
 
-The [Workers permissions reference](https://developers.cloudflare.com/workers/authorization/workers/), [D1 migration reference](https://developers.cloudflare.com/d1/reference/migrations/), and [GitHub environment documentation](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments) describe the release controls. See the [Cloudflare Custom Domains guide](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) for the later domain setup.
+Platform references cover release permissions, migrations, protected environments, and domain setup. [Workers permissions](https://developers.cloudflare.com/workers/authorization/workers/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [GitHub environments](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments), [Cloudflare Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).

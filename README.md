@@ -10,7 +10,7 @@ Enter a GitHub username to see the earliest indexed public issue, pull request, 
 
 Mix five styles in each of nine categories, plus skin, hair, and outfit colors. Take the figure for a spin, join the current visit’s crowd, or share a link that opens with the same parts and colors. The studio is available in English, Simplified Chinese, and Japanese.
 
-![The 3D studio with a lavender-haired figure wearing glasses and the accessory controls open](docs/design/images/studio.webp)
+![The 3D studio with a lavender-haired figure wearing headphones and the accessory controls open](docs/design/images/studio.webp)
 
 The X composer accepts the figure link. To attach an image to the post, download the PNG from the studio and upload it in X. The 80 mm STL includes a pedestal and opens in a 3D slicer as a single-color model.
 
@@ -60,6 +60,6 @@ The complete design history is in [`docs/design/`](docs/design/).
 | 4 | [Sharing, printing, and languages](docs/design/04-share-print.md) |
 | 5 | [Crowd spotlight, responsive finish, and release](docs/design/05-release.md) |
 
-The pictures show the built-in Three.js parts. The [Meshy asset plan](docs/design/mesh-parts.md) covers the 45 approved T2 jobs and the GLB import format. The connector timed out before returning a pilot task ID, so the pilot’s status is unknown and no generated GLBs have been imported. The five modeled selections per category work with the built-in geometry.
+The 45 customizable parts were generated with Meshy T2. The [asset plan](docs/design/mesh-parts.md) records the prompts, fitting rules, and import process.
 
 The Dify wordmark and `#0033FF` come from the supplied Dify Design Kit.
