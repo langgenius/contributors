@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { initial } from '../src/figurine.js'
 import { contributorNumber } from '../src/github.js'
+import { loadParts } from '../src/meshy.js'
 import { makeShareUrl, readShareUrl, xIntent } from '../src/share.js'
 import { printableSTL } from '../src/print.js'
 
@@ -13,6 +15,10 @@ test('figure links round-trip the complete selection, locale, and public handle'
   assert.deepEqual(readShareUrl(url.hash), { figure, login: 'crazywoola', language: 'ja' })
   assert.equal(readShareUrl('#figure=1zzzzzzzzzzzz'), null)
   assert.equal(new URL(xIntent('日本語', url)).searchParams.get('url'), url.href)
+  const space = { ...initial, hair: 5, eyes: 5, ears: 5, body: 5, shoes: 5, extras: 6 }
+  const spaceUrl = makeShareUrl(url, space, 'crazywoola', 'zh-CN')
+  assert.deepEqual(readShareUrl(spaceUrl.hash), { figure: space, login: 'crazywoola', language: 'zh-CN' })
+  assert.deepEqual(readShareUrl('#figure=1000000000100').figure, initial)
 })
 
 test('PNG contributor numbers use the complete history in chronological order', () => {
@@ -34,8 +40,11 @@ test('PNG contributor numbers use the complete history in chronological order', 
   assert.equal(contributorNumber(null, 'alpha'), undefined)
 })
 
-test('the print export is an outward, closed, connected 80 mm Z-up solid', () => {
-  for (const figure of [initial, { ...initial, hair: 4, arms: 1, ears: 4, extras: 4, shoes: 4 }]) {
+test('the print export fuses installed parts into an outward, closed, connected 80 mm Z-up solid', async t => {
+  const directory = new URL('../public/models/', import.meta.url)
+  t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(new URL(new URL(url).pathname.split('/').at(-1), directory))))
+  for (const figure of [initial, { ...initial, hair: 4, arms: 1, ears: 4, extras: 4, shoes: 4 }, { ...initial, hair: 5, eyes: 5, ears: 5, body: 5, shoes: 5, extras: 6 }]) {
+    assert.equal(await loadParts('https://example.test/', figure), figure.extras ? 9 : 8)
     const bytes = printableSTL(figure)
     const view = new DataView(bytes)
     const count = view.getUint32(80, true)

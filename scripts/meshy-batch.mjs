@@ -132,7 +132,7 @@ export async function submitPreviews(request, selected, matches, work = workbenc
   return submitted
 }
 
-export async function inspectGLB(data, rotation = [0, 0, 0]) {
+export async function inspectGLB(data, rotation = [0, 0, 0], minY) {
   if (data.length < 24 || data.readUInt32LE(0) !== 0x46546c67 || data.readUInt32LE(4) !== 2 || data.readUInt32LE(8) !== data.length) {
     throw new Error('Expected a complete GLB version 2 file.')
   }
@@ -144,7 +144,7 @@ export async function inspectGLB(data, rotation = [0, 0, 0]) {
   }
   const bytes = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength)
   const parsed = await new GLTFLoader().parseAsync(bytes, '')
-  const geometry = fitMesh(parsed.scene, rotation)
+  const geometry = fitMesh(parsed.scene, rotation, minY)
   geometry.dispose()
 }
 
@@ -177,7 +177,7 @@ async function download(request, matches, job, requestedId) {
   console.log(`Staged ${stageFile}`)
 }
 
-async function approve(job, rotation = [0, 0, 0]) {
+async function approve(job, rotation = [0, 0, 0], minY) {
   if (rotation.length !== 3 || rotation.some(value => !Number.isFinite(value))) throw new Error('Specify three finite rotation angles in radians.')
   const file = `${job.slot}.glb`
   const stageFile = resolve(workbench, file)
@@ -186,13 +186,14 @@ async function approve(job, rotation = [0, 0, 0]) {
   if (!taskIdPattern.test(receipt.id || '') || receipt.sha256 !== sha256(data)) {
     throw new Error('The staged GLB does not match its Meshy download receipt.')
   }
-  await inspectGLB(data, rotation)
+  await inspectGLB(data, rotation, minY)
   const lock = resolve(workbench, 'approve.lock')
   await writeFile(lock, '', { flag: 'wx' })
   try {
     const manifest = await readManifest()
     const entry = { part: job.part, index: job.index, file }
     if (rotation.some(Boolean)) entry.rotation = rotation
+    if (minY !== undefined) entry.minY = minY
     const next = [...manifest.filter(current => current.file !== file), entry]
     next.sort((a, b) => a.part.localeCompare(b.part) || a.index - b.index)
     const manifestPath = resolve(models, 'meshy-parts.json')
@@ -213,12 +214,13 @@ async function main([command, slot, ...args]) {
   }
   const job = jobs.find(item => item.slot === slot)
   if (command === 'approve' && job) {
-    await approve(job, args.length ? args.map(Number) : undefined)
+    if (args.length > 4) throw new Error('Use three rotation angles and an optional normalized trim height.')
+    await approve(job, args.length ? args.slice(0, 3).map(Number) : undefined, args[3] === undefined ? undefined : Number(args[3]))
     return
   }
   const batch = slot === 'all' && ['submit', 'download'].includes(command)
   if (!['status', 'submit', 'download'].includes(command) || (command !== 'status' && !job && !batch)) {
-    throw new Error('Usage: npm run meshy -- plan | status | submit <slot|all> | download <slot|all> [task-id] | approve <slot> [rx ry rz]')
+    throw new Error('Usage: npm run meshy -- plan | status | submit <slot|all> | download <slot|all> [task-id] | approve <slot> [rx ry rz [minY]]')
   }
   const request = process.env.MESHY_USE_CLI === '1' ? meshyCLIClient() : meshyClient(process.env.MESHY_API_KEY)
   const matches = await findPlazaTasks(request)

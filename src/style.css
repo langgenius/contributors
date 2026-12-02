@@ -409,12 +409,16 @@ h1 em { color: var(--blue); font-style: normal; text-wrap: balance; }
 
 @container (min-width: 405px) {
   .part-grid[data-category="head"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .style-list:not([data-part="extras"]) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .style-list[data-count="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .style-list[data-count="7"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (min-width: 495px) {
-  .style-list[data-part="extras"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .style-list[data-part="extras"] .style-option { padding-inline: 2px; }
-  .style-list[data-part="extras"] .style-name { font-size: 0.75rem; }
+  .style-list[data-count="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .style-list[data-count="6"] .style-name { font-size: 0.75rem; }
+}
+@container (min-width: 610px) {
+  .style-list[data-count="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .style-list[data-count="7"] .style-name { font-size: 0.75rem; }
 }
 
 .studio-tools {

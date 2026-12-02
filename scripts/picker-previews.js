@@ -6,6 +6,7 @@ import { saveFile } from '../src/share.js'
 
 const tileSize = 120
 const columns = Math.max(...Object.values(counts))
+const modeledStyles = Object.values(counts).reduce((sum, count) => sum + count, -1)
 const front = [0.15, 0.18, 1]
 const views = {
   hair: [0, 2.94, 0.16, 0.98, [0.22, 0.28, 1]],
@@ -23,7 +24,8 @@ const accessories = [
   [0, 2.97, 0.24, 0.92, front],
   [0.48, 3.0, 0.24, 0.5, [0.58, 0.22, 1]],
   [0, 2.73, 0, 0.99, [0.34, 0.16, 1]],
-  [0.11, 1.23, 0.29, 0.56, front]
+  [0.11, 1.23, 0.29, 0.56, front],
+  [0.37, 3.03, 0.47, 0.45, front]
 ]
 
 const button = document.querySelector('#render')
@@ -31,7 +33,7 @@ const status = document.querySelector('#status')
 
 async function makeSheet() {
   const loaded = await loadParts(import.meta.env.BASE_URL)
-  if (loaded !== 45) throw new Error(`Expected 45 Meshy parts, loaded ${loaded}.`)
+  if (loaded !== modeledStyles) throw new Error(`Expected ${modeledStyles} Meshy parts, loaded ${loaded}.`)
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setSize(tileSize, tileSize, false)
   renderer.toneMapping = T.ACESFilmicToneMapping

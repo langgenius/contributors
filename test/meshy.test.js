@@ -3,8 +3,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { Vector3 } from 'three'
-import { counts, initial, makeFigure } from '../src/figurine.js'
+import { Box3, Vector3 } from 'three'
+import { counts, initial, makeFigure, pairedParts } from '../src/figurine.js'
+import { messages } from '../src/locale.js'
 import { loadParts } from '../src/meshy.js'
 import { findPlazaTasks, inspectGLB, submitPreviews } from '../scripts/meshy-batch.mjs'
 import { identifyPrompt, jobs, pilotPrompt, previewRequest } from '../scripts/meshy-plan.mjs'
@@ -12,12 +13,15 @@ import { identifyPrompt, jobs, pilotPrompt, previewRequest } from '../scripts/me
 const taskId = '018a210d-8ba4-705c-b111-1f1776f7f578'
 const savedPilot = { type: 'text-to-3d-preview', id: taskId, prompt: pilotPrompt, status: 'IN_PROGRESS' }
 
-test('the approved plan covers every modeled style in exactly 45 T2 previews', () => {
-  assert.equal(jobs.length, 45)
-  assert.equal(new Set(jobs.map(job => job.slot)).size, 45)
+test('the approved plan covers every modeled style in exactly 51 T2 previews', () => {
+  assert.equal(jobs.length, 51)
+  assert.equal(new Set(jobs.map(job => job.slot)).size, jobs.length)
   for (const [part, options] of Object.entries(counts)) {
     const first = part === 'extras' ? 1 : 0
     assert.deepEqual(jobs.filter(job => job.part === part).map(job => job.index), Array.from({ length: options - first }, (_, index) => first + index))
+    for (const [language, strings] of Object.entries(messages)) {
+      assert.equal(strings.styles[part].length, options, `${language} ${part}`)
+    }
   }
   assert.equal(identifyPrompt(pilotPrompt), jobs[0])
   assert.equal(identifyPrompt('unrelated prompt'), undefined)
@@ -35,8 +39,39 @@ test('every shipped Meshy choice has a loadable GLB', async () => {
   const file = new URL('../public/models/meshy-parts.json', import.meta.url)
   const manifest = JSON.parse(await readFile(file, 'utf8'))
   assert.deepEqual(manifest.map(entry => entry.file).sort(), jobs.map(job => `${job.slot}.glb`).sort())
-  for (const { file: model, rotation } of manifest) {
-    await inspectGLB(await readFile(new URL(model, file)), rotation)
+  for (const { file: model, rotation, minY } of manifest) {
+    await inspectGLB(await readFile(new URL(model, file)), rotation, minY)
+  }
+})
+
+test('selecting any installed style replaces only its fitted Meshy part', async t => {
+  const directory = new URL('../public/models/', import.meta.url)
+  const base = 'https://example.test/'
+  t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(new URL(url.slice(`${base}models/`.length), directory))))
+  assert.equal(await loadParts(base), jobs.length)
+
+  const fitted = figure => makeFigure(figure).children.filter(mesh => mesh.geometry.type === 'BufferGeometry')
+  for (const [part, count] of Object.entries(counts)) {
+    const paired = pairedParts.has(part)
+    for (let index = 0; index < count; index++) {
+      const selection = { ...initial, [part]: index }
+      const reference = fitted({ ...initial, [part]: (index + 1) % count })
+      const different = fitted(selection).filter(mesh => !reference.some(other => other.geometry === mesh.geometry))
+      const empty = part === 'extras' && index === 0
+      const slot = `${part}-${index}`
+      assert.equal(different.length, empty ? 0 : paired ? 2 : 1, slot)
+      for (const mesh of different) {
+        const bounds = new Box3().setFromObject(mesh, true)
+        assert.ok(bounds.getSize(new Vector3()).toArray().every(size => Number.isFinite(size) && size > 0), slot)
+      }
+      if (paired) {
+        const [left, right] = different
+        assert.deepEqual(left.position.toArray(), [-right.position.x, right.position.y, right.position.z], slot)
+        assert.notEqual(left.geometry, right.geometry, slot)
+      }
+      const fallback = new Box3().setFromObject(makeFigure(selection, { primitiveOnly: true }), true)
+      assert.ok(fallback.getSize(new Vector3()).toArray().every(size => Number.isFinite(size) && size > 0), slot)
+    }
   }
 })
 

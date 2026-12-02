@@ -12,7 +12,7 @@ Render the thumbnails from the same assembled Meshy models and material palettes
 
 ## Acceptance
 
-- All 46 style choices can be selected, including the empty accessory slot.
+- All 52 style choices can be selected, including the empty accessory slot.
 - Skin, hair, and outfit colors are reachable from the relevant category.
 - Switching tabs and languages preserves the figure and the last active part in each tab.
 - Tab, arrow keys, and Enter can operate the editor. The mobile layout works at 320 px.

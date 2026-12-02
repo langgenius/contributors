@@ -303,8 +303,8 @@ function paintEditor() {
     </button>`).join('')
 
   styleBox.hidden = part === 'skin'
-  styleList.dataset.part = part
   if (!styleBox.hidden) {
+    styleList.dataset.count = counts[part]
     document.querySelector('#style-heading').textContent = strings.stylesHeading(strings.partLabels[part])
     const row = parts.indexOf(part) * 100 / (parts.length - 1)
     styleList.innerHTML = strings.styles[part].map((name, index) => `

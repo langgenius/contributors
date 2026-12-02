@@ -10,14 +10,16 @@ const descriptions = {
     'A removable cap of eight chunky rounded curls around one central rounded cluster.',
     'A short removable hairpiece with a raised quiff sweeping from left to right.',
     'A chin-length removable bob hairpiece with thick straight fringe and two rounded side locks.',
-    'A swept-back removable hairpiece with a prominent round bun at the high back.'
+    'A swept-back removable hairpiece with a prominent round bun at the high back.',
+    'A removable doll hairpiece with two large round space buns high on opposite sides, attached to a smoothly rounded scalp cap with a short center-parted fringe.'
   ],
   eyes: [
     'One dark raised eye shaped like a tall rounded bean, with a slightly inward tilt.',
     'One expressive round raised vinyl eye, a circular domed button with a broad border lip.',
     'One low, elongated sleepy eye, a narrow almond-shaped dome with a clean tapered inner corner.',
     'One closed smiling eye, a short raised arch with round ends.',
-    'One small rounded eye with an expressive raised brow. Join the details discreetly along the flat back.'
+    'One small rounded eye with an expressive raised brow. Join the details discreetly along the flat back.',
+    'One puffy five-point star cabochon used as a single eye. A clearly visible five-point silhouette with soft tips, one point straight up, domed face and flat back. The plain raised star is the whole eye. No eye socket, iris, surrounding ring or lettering.'
   ],
   nose: [
     'A tiny protruding round button nose with a flat back.',
@@ -38,14 +40,16 @@ const descriptions = {
     'One right-side ear shaped like a softly rounded little disk with a shallow centered dimple.',
     'One tall right-side ear with a vertically elongated, slightly tapered outline.',
     'One broad right-side ear that projects outward, with a smooth shallow inner bowl.',
-    'One small right-side ear with a round stud fused to the lower lobe.'
+    'One small right-side ear with a round stud fused to the lower lobe.',
+    'One right-side elfin ear with a broad rounded inner root and a tapered tip that reaches diagonally up and out toward positive X. Skin-like shallow inner fold, gently rounded silhouette and solid back.'
   ],
   body: [
     'One soft round closed torso wearing a classic crew-neck T-shirt, with a subtle chest patch and no projecting arms.',
     'One soft round closed torso wearing a hoodie, with a low padded hood at the upper back and two broad drawstrings.',
     'One soft round closed torso wearing a bomber jacket, with a broad zipper seam and a distinct waistband.',
     'One soft round closed torso wearing a striped T-shirt. Show three subtle raised horizontal stripe bands in geometry.',
-    'One soft rounded closed torso wearing bib overalls, with a broad chest bib and two raised shoulder straps.'
+    'One soft rounded closed torso wearing bib overalls, with a broad chest bib and two raised shoulder straps.',
+    'One round vinyl astronaut suit torso ending at the waist, with a raised circular docking collar, two stout vertical harness ribs, and a raised rectangular control panel at the front. Solid rounded core and softly sloped shoulders with no arms, helmet, gloves, legs, or loose hoses.'
   ],
   arms: [
     'One right-side straight relaxed upper sleeve and forearm, a rounded vertical capsule with a cuff and no hand.',
@@ -59,14 +63,16 @@ const descriptions = {
     'One right-foot ankle boot with a rounded toe, thicker heel, straight cuff and broad flat sole.',
     'One right-foot skate shoe, a low broad sneaker with a flat cupsole and rounded toe.',
     'One right-foot slip-on loafer with smooth uppers, a single broad strap and a flat sole.',
-    'One right-foot toy clog with a tall round toe, open heel, and flat sole.'
+    'One right-foot toy clog with a tall round toe, open heel, and flat sole.',
+    'One right-foot cartoon astronaut moon boot with a very puffy rounded toe, a broad ribbed ankle cuff, two blunt horizontal bands and a visibly thick flat sole. Broad toe extends toward positive Z.'
   ],
   extras: [
     'One pair of thick round eyeglass frames with open lens holes, a short joined bridge, and close-fitting temple ends.',
     'One softly curved, low-profile headband for a round chibi head. Model a continuous crescent arch with blunt rounded ends.',
     'One bow-shaped hair clip, two plump loops joined by a broad center knot and a flush back.',
     'One pair of over-ear headphones, two plump ear cups connected with one smooth curved headband.',
-    'One compact satchel, a small rounded rectangular body with a raised flap and broad clasp. Fuse a short diagonal strap across its back.'
+    'One compact satchel, a small rounded rectangular body with a raised flap and broad clasp. Fuse a short diagonal strap across its back.',
+    'One solid UFO-shaped hair clip. Flat-backed little badge with a puffy horizontal flying-saucer rim, a half-dome canopy centered above the rim and three raised round lights fused into the rim. Broad front-facing silhouette and no separate parts.'
   ]
 }
 
