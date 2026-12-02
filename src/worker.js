@@ -4,6 +4,7 @@ import { getGraduationCatalog } from './graduation-catalog.js'
 import { githubAuth } from './oauth.js'
 import { profilePage } from './profile-pages.js'
 import { profileHost, profileUrl, publishProfile } from './profiles.js'
+import { recoveryPage } from './recovery-page.js'
 
 const maxEventBytes = 512
 const knownMilestones = Object.values(milestones).reduce((mask, value) => mask | value, 0)
@@ -113,8 +114,15 @@ async function claims(request, env) {
   }
 }
 
+function isPageNavigation(request, url) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false
+  if (/^\/(?:api|assets|brand|data|models)(?:\/|$)/.test(url.pathname) || /\.(?!html?$)[^/]+$/i.test(url.pathname)) return false
+  return request.headers.get('Sec-Fetch-Dest') === 'document' || Boolean(request.headers.get('Accept')?.includes('text/html'))
+}
+
 async function asset(request, env, url) {
   const response = await env.ASSETS.fetch(request)
+  if (response.status === 404 && isPageNavigation(request, url)) return recoveryPage(request, url)
   if (url.pathname !== '/' || request.method !== 'GET' || !response.ok || mediaType(response) !== 'text/html') return response
   const image = new URL('/brand/share-preview.jpg', url).href
   return new HTMLRewriter()
@@ -180,7 +188,10 @@ export default {
       return secureResponse(await route(request, env, url, ctx), url, env)
     } catch (error) {
       console.error({ event: 'plaza_request_failed', message: error.message })
-      const response = Response.json({ error: 'publishingUnavailable' }, { status: 503, headers: noStore })
+      const host = profileHost(env)
+      const origin = host && url.hostname.endsWith('.' + host) ? new URL('https://' + host).origin : url.origin
+      const response = isPageNavigation(request, url) ? recoveryPage(request, url, { origin, kind: 'unavailable' })
+        : Response.json({ error: 'publishingUnavailable' }, { status: 503, headers: noStore })
       return secureResponse(response, url, env)
     }
   }

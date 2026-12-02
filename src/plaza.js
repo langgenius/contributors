@@ -15,6 +15,20 @@ shadowTexture.magFilter = T.LinearFilter
 shadowTexture.minFilter = T.LinearFilter
 shadowTexture.needsUpdate = true
 
+export function visiblePlazaEntries(entries, focusedLogin) {
+  const visible = entries.slice(0, plazaCapacity)
+  const focused = entries.find(entry => entry.login === focusedLogin)
+  if (focused) {
+    const index = visible.indexOf(focused)
+    if (index > 0) [visible[0], visible[index]] = [focused, visible[0]]
+    if (index === -1) {
+      visible.pop()
+      visible.unshift(focused)
+    }
+  }
+  return visible
+}
+
 export function contactShadow(color, opacity) {
   return new T.MeshBasicMaterial({ color, opacity, alphaMap: shadowTexture, transparent: true, depthWrite: false })
 }
@@ -184,15 +198,7 @@ export function createPlaza(node) {
   const { render } = mountRenderer(node, scene, camera, frame)
   return function updateFeatured(entries, focusedLogin) {
     focused = entries.find(entry => entry.login === focusedLogin)
-    visible = entries.slice(0, plazaCapacity)
-    if (focused) {
-      const index = visible.indexOf(focused)
-      if (index > 0) [visible[0], visible[index]] = [focused, visible[0]]
-      if (index === -1) {
-        visible.pop()
-        visible.unshift(focused)
-      }
-    }
+    visible = visiblePlazaEntries(entries, focusedLogin)
     columns = undefined
     if (node.clientWidth && node.clientHeight) frame(node.clientWidth, node.clientHeight)
     render()
