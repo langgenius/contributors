@@ -2,7 +2,7 @@
 
 ## Public links
 
-Link to the Contributor Plaza source in the footer in all three languages. Keep the separate link to the Dify repository used for contribution lookups.
+Link to the Contributor Plaza source in the footer in all three languages and link back to the live site from the README. Keep the separate link to the Dify repository used for contribution lookups.
 
 ## Browser and Worker
 
