@@ -9,6 +9,8 @@
     "index": "node scripts/index-contributions.mjs",
     "test": "node --test",
     "meshy": "node scripts/meshy-batch.mjs",
+    "launch:check": "node scripts/check-launch.mjs",
+    "launch:claim": "node scripts/prepare-claim.mjs",
     "dev:worker": "wrangler dev --local"
   },
   "dependencies": {

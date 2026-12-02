@@ -6,12 +6,20 @@ import { contributionIndex, contributionUrl, contributorNumber, lookup, normaliz
 import { messages } from './locale.js'
 import { pickerGroups } from './options.js'
 import { languages, makeShareUrl, readShareUrl, saveFile, xIntent } from './share.js'
+import { launchAttribution, launchCampaign, launchTracker } from './launch.js'
 import './style.css'
 
 const base = import.meta.env.BASE_URL
 const absoluteBase = new URL(base, location.href).href
 const repository = __SOURCE_REPOSITORY__
 const app = document.querySelector('#app')
+const shared = readShareUrl(location.hash)
+const heroTitle = shared ? 'h2' : 'h1'
+const studioTitle = shared ? 'h1' : 'h2'
+const attribution = launchAttribution(new URL(location.href), shared)
+const trackLaunch = import.meta.env.DEV ? () => {} : launchTracker(absoluteBase, attribution)
+const difyWebsite = new URL('https://dify.ai/')
+difyWebsite.search = new URLSearchParams({ utm_source: 'contributor_plaza', utm_medium: 'referral', utm_campaign: launchCampaign, utm_content: 'footer' })
 const logoSource = `${base}brand/dify.svg`
 const previewsSource = new URL('models/part-previews.webp', absoluteBase)
 const previewColumns = Math.max(...Object.values(counts))
@@ -39,7 +47,7 @@ app.innerHTML = `
   <main class="page" id="main" tabindex="-1">
     <section class="hero">
       <div class="intro">
-        <h1><span data-text="heroLine1"></span> <em data-text="heroLine2"></em></h1>
+        <${heroTitle} class="hero-title"><span data-text="heroLine1"></span> <em data-text="heroLine2"></em></${heroTitle}>
         <p class="hero-intro" data-text="intro"></p>
         <form id="lookup" novalidate>
           <div class="lookup-labels">
@@ -56,7 +64,11 @@ app.innerHTML = `
           <p class="lookup-help" id="lookup-help" data-text="lookupHelp"></p>
         </form>
         <div id="lookup-result" aria-live="polite" aria-atomic="true"></div>
-        <a class="studio-jump" href="#studio">${text('tryStudio')}</a>
+        <a class="text-link lookup-support" href="https://discord.gg/8Tpq4AcN9c" data-text="lookupSupport" hidden></a>
+        <div class="hero-links">
+          <a class="studio-jump" href="#studio">${text('tryStudio')}</a>
+          <a class="text-link" href="https://github.com/${repository}/contribute" data-text="firstIssues"></a>
+        </div>
       </div>
       <div class="hero-scene" id="hero-scene">
         <span role="img" class="sr-only" data-label="crowdImage"></span>
@@ -70,8 +82,8 @@ app.innerHTML = `
         <p class="scene-failure" data-text="webgl" hidden></p>
       </div>
     </section>
-    <section class="studio" id="studio">
-      <div class="section-heading"><h2 data-text="studioTitle"></h2><p data-text="studioIntro"></p></div>
+    <section class="studio${shared ? ' shared-view' : ''}" id="studio">
+      <div class="section-heading"><${studioTitle} data-text="studioTitle"></${studioTitle}><p data-text="studioIntro"></p></div>
       <div class="studio-grid">
         <div id="preview" class="preview">
           <div class="stage-label">${text('preview')}</div>
@@ -80,6 +92,14 @@ app.innerHTML = `
             <button data-action="left" data-label="left" data-title="left">${icon('left', 18)}</button>
             <span class="drag-hint" data-text="drag"></span><span class="touch-hint" data-text="swipe"></span>
             <button data-action="right" data-label="right" data-title="right">${icon('right', 18)}</button>
+          </div>
+        </div>
+        <div class="shared-story" id="shared-story"${shared ? '' : ' hidden'}>
+          <h1 id="shared-title"></h1>
+          <div class="shared-record" id="shared-record" aria-live="polite"></div>
+          <div class="shared-actions">
+            <a class="primary" id="find-own" href="#lookup">${text('findOwn')}${icon('right', 17)}</a>
+            <a class="text-link" id="remix-figure" href="#studio" data-text="remixFigure"></a>
           </div>
         </div>
         <div class="workbench">
@@ -132,12 +152,23 @@ app.innerHTML = `
       <div id="roster-entries"></div>
     </section>
   </main>
-  <footer><a class="brand" href="./">${wordmark}</a><a href="https://github.com/${repository}">${repository}</a></footer>`
+  <footer>
+    <a class="brand" href="./">${wordmark}</a>
+    <div class="footer-links">
+      <a href="${difyWebsite}" data-text="website"></a>
+      <a href="https://github.com/${repository}">${repository}</a>
+    </div>
+  </footer>`
 
 const form = document.querySelector('#lookup')
 const handle = document.querySelector('#handle')
 const lookupSubmit = document.querySelector('#lookup-submit')
 const result = document.querySelector('#lookup-result')
+const lookupSupport = document.querySelector('.lookup-support')
+const studio = document.querySelector('#studio')
+const sharedStory = document.querySelector('#shared-story')
+const sharedTitle = document.querySelector('#shared-title')
+const sharedRecord = document.querySelector('#shared-record')
 const pickerTabs = document.querySelector('#picker-tabs')
 const pickerPanel = document.querySelector('#picker-panel')
 const partGrid = document.querySelector('#part-grid')
@@ -153,10 +184,12 @@ const languageField = document.querySelector('#language')
 const shareLink = document.querySelector('#share-x')
 const featureLabel = document.querySelector('#featured-label')
 const clearFeature = document.querySelector('#clear-feature')
-const shared = readShareUrl(location.hash)
 let language = shared?.language || 'en'
 let strings = messages[language]
 let contribution
+let viewingShare = Boolean(shared)
+let sharedContribution
+let sharedStatus = shared?.login ? 'looking' : undefined
 let figure = shared?.figure || { ...initial }
 let activeGroup = 'head'
 const activeParts = Object.fromEntries(groups.map(group => [group, pickerGroups[group].parts[0]]))
@@ -172,6 +205,22 @@ let snapshot
 let preview
 let updatePlaza = () => {}
 
+function contributionDetails(record) {
+  const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(record.date))
+  const ref = record.kind === 'commit' ? record.ref.slice(0, 7) : `#${record.ref}`
+  const meta = Object.assign(document.createElement('p'), { className: 'result-meta' })
+  const time = Object.assign(document.createElement('time'), { dateTime: record.date, textContent: date })
+  meta.append(`${strings[record.kind]} ${ref} · `, time)
+  const link = Object.assign(document.createElement('a'), {
+    className: 'result-link',
+    href: contributionUrl(repository, record),
+    textContent: record.title,
+    target: '_blank',
+    rel: 'noopener noreferrer'
+  })
+  return [meta, link]
+}
+
 function renderResult() {
   result.replaceChildren()
   document.querySelector('.studio-jump').hidden = Boolean(contribution)
@@ -183,6 +232,7 @@ function renderResult() {
   const invalid = lookupState?.[0] === 'badLogin'
   handle.setAttribute('aria-invalid', String(invalid))
   result.classList.toggle('has-error', invalid)
+  lookupSupport.hidden = !['notIndexed', 'noContribution', 'notfound', 'indexUnavailable', 'github'].includes(lookupState?.[0])
   if (!contribution) {
     if (lookupState) {
       const [key, arg] = lookupState
@@ -190,24 +240,24 @@ function renderResult() {
     }
     return
   }
-  const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(contribution.date))
-  const ref = contribution.kind === 'commit' ? contribution.ref.slice(0, 7) : `#${contribution.ref}`
   const identity = Object.assign(document.createElement('p'), {
     className: 'result-identity',
     textContent: `${strings.first} · @${contribution.login}`
   })
-  const meta = Object.assign(document.createElement('p'), { className: 'result-meta' })
-  const time = Object.assign(document.createElement('time'), { dateTime: contribution.date, textContent: date })
-  meta.append(`${strings[contribution.kind]} ${ref} · `, time)
-  const link = Object.assign(document.createElement('a'), {
-    className: 'result-link',
-    href: contributionUrl(repository, contribution),
-    textContent: contribution.title,
-    target: '_blank',
-    rel: 'noopener noreferrer'
-  })
   const next = Object.assign(document.createElement('a'), { className: 'soft next-step', href: '#studio', textContent: strings.start })
-  result.append(identity, meta, link, next)
+  result.append(identity, ...contributionDetails(contribution), next)
+}
+
+function renderSharedStory() {
+  if (!viewingShare) return
+  sharedTitle.textContent = shared.login ? strings.sharedBy(shared.login) : strings.sharedFigure
+  sharedRecord.replaceChildren()
+  if (sharedContribution) {
+    const label = Object.assign(document.createElement('p'), { className: 'result-identity', textContent: strings.first })
+    sharedRecord.append(label, ...contributionDetails(sharedContribution))
+  } else if (sharedStatus) {
+    sharedRecord.textContent = strings[sharedStatus]
+  }
 }
 
 function renderJoin() {
@@ -242,6 +292,13 @@ function loadSnapshot() {
   return snapshot
 }
 
+async function loadSharedStory() {
+  const index = await loadSnapshot()
+  sharedContribution = index?.complete ? await lookup(shared.login, repository, { index }) : null
+  sharedStatus = index?.complete ? 'sharedMissing' : 'indexUnavailable'
+  renderSharedStory()
+}
+
 async function findContribution(login) {
   generation?.abort()
   generation = new AbortController()
@@ -252,6 +309,7 @@ async function findContribution(login) {
   renderJoin()
   syncShare()
   if (!login) return
+  trackLaunch('lookup', language)
   try {
     const index = await loadSnapshot()
     if (request.signal.aborted) return
@@ -259,6 +317,7 @@ async function findContribution(login) {
     const found = await lookup(login, repository, { index, signal, allowLive: import.meta.env.DEV })
     if (request.signal.aborted) return
     contribution = found && { ...found, number: contributorNumber(index, found.login) }
+    if (found) trackLaunch('found', language)
     lookupState = found ? null : [index?.complete ? 'notIndexed' : 'noContribution', login]
   } catch (error) {
     if (request.signal.aborted) return
@@ -443,6 +502,7 @@ function applyLanguage(next) {
   document.querySelectorAll('[data-placeholder]').forEach(node => { node.placeholder = strings[node.dataset.placeholder] })
   paintEditor()
   renderResult()
+  renderSharedStory()
   renderJoin()
   refreshRoster()
   status(studioState)
@@ -474,8 +534,25 @@ function downloadSTL(model) {
 }
 
 languageField.addEventListener('change', () => applyLanguage(languageField.value))
+document.querySelector('#find-own').addEventListener('click', event => {
+  event.preventDefault()
+  form.scrollIntoView({ block: 'center' })
+  handle.focus({ preventScroll: true })
+})
+shareLink.addEventListener('click', () => trackLaunch('xIntent', language))
 
-document.querySelector('#studio').addEventListener('click', async event => {
+app.addEventListener('click', event => {
+  const editorLink = event.target.closest('a[href="#studio"]')
+  if (!viewingShare || !editorLink) return
+  viewingShare = false
+  sharedStory.hidden = true
+  studio.classList.remove('shared-view')
+  document.querySelector('#roster').before(studio)
+  preview?.reset()
+  if (editorLink.id !== 'remix-figure') setFigure({ ...initial })
+})
+
+studio.addEventListener('click', async event => {
   const clicked = event.target.closest('button')
   if (!clicked) return
   const { group, part, style, palette, color, action } = clicked.dataset
@@ -519,26 +596,30 @@ document.querySelector('#studio').addEventListener('click', async event => {
   if (action === 'locate') focusFigure(temporary?.login, () => locateButton)
   if (action === 'copy') {
     const url = figureLink().toString()
+    const hasContribution = Boolean(contribution)
     try {
       await navigator.clipboard.writeText(url)
+      if (hasContribution) trackLaunch('completed', language)
       status('copied')
     } catch {
       window.prompt(strings.copyFailed, url)
     }
   }
   if (action === 'png' || action === 'stl') {
-    const name = `dify-${contribution?.login || 'figure'}${action === 'stl' ? '-80mm' : ''}.${action}`
+    const contributor = contribution
+    const name = `dify-${contributor?.login || 'figure'}${action === 'stl' ? '-80mm' : ''}.${action}`
     clicked.disabled = true
     status(action === 'stl' ? 'exporting' : 'savingPng')
     try {
-      const number = contribution?.number
+      const number = contributor?.number
       const badge = action === 'png' && number ? {
         label: strings.contributorLabel,
         number: new Intl.NumberFormat(language).format(number)
       } : undefined
-      const pngStatus = number ? 'savedPng' : contribution ? 'savedPngIndex' : 'savedPngLookup'
+      const pngStatus = number ? 'savedPng' : contributor ? 'savedPngIndex' : 'savedPngLookup'
       const file = action === 'stl' ? await downloadSTL(figure) : await preview.png(badge)
       saveFile(file, name)
+      if (contributor) trackLaunch('completed', language)
       status(action === 'stl' ? 'exported' : pngStatus)
     } catch {
       status('exportError')
@@ -548,13 +629,13 @@ document.querySelector('#studio').addEventListener('click', async event => {
   }
 })
 
+if (shared) {
+  document.querySelector('.hero').before(studio)
+  if (shared.login) void loadSharedStory()
+}
+if (attribution.source !== 'direct' || attribution.campaign) trackLaunch('view', language)
 applyLanguage(language)
 setFigure(figure)
-if (shared?.login) {
-  handle.value = shared.login
-  findContribution(shared.login)
-}
-if (shared) requestAnimationFrame(() => document.querySelector('#studio').scrollIntoView({ behavior: 'instant' }))
 
 async function loadRoster() {
   try {

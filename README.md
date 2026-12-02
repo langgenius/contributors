@@ -12,7 +12,7 @@ Build a figure in the Head, Outfit, and Accessories tabs. Preview each style and
 
 ![The 3D studio with a lavender-haired figure beside the hairstyle and hair color picker](docs/design/images/studio.webp)
 
-The X composer accepts the figure link. Download the PNG to share an image with the Dify logo and, after a matching lookup, your chronological contributor number. The 80 mm STL includes a pedestal and opens in a 3D slicer as a single-color model.
+The X composer accepts the figure link. A shared link opens the figure alongside the original GitHub contribution when indexed and gives visitors a way to find their own first contribution. Download the PNG to share an image with the Dify logo and, after a matching lookup, your chronological contributor number. The 80 mm STL includes a pedestal and opens in a 3D slicer as a single-color model.
 
 <details>
 <summary>See the Japanese mobile layout</summary>
@@ -39,6 +39,8 @@ Vite development uses GitHub’s public endpoints if a complete static index is 
 [GitHub Actions](.github/workflows/workers.yml) builds the site and contribution snapshot. Production runs apply D1 migrations and deploy the Worker with its static assets. See the [SRE handoff](docs/design/workers-deployment.md#sre-handoff) for the account, token, database, and domain setup.
 
 Production contribution lookups use the published snapshot. Recent contributions appear after the next successful scheduled deployment. See [contribution lookup availability](docs/design/contribution-availability.md) for the launch checks.
+
+The [community launch plan](docs/design/community-launch.md) covers social previews, launch metrics, and how to prepare the first curated figures. Use the [tracked Dify homepage link for the X announcement](https://dify.ai/?utm_source=x&utm_medium=organic_social&utm_campaign=contributor_plaza_launch&utm_content=launch_post).
 
 To test the complete app locally, run:
 

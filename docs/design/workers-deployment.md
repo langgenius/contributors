@@ -1,14 +1,15 @@
 # Cloudflare Workers deployment
 
-The Three.js application and contribution snapshot ship as one Worker with static assets. The Worker handles the public-roster endpoint. D1 stores only curated public claims, keyed by GitHub login. A session figure remains in the browser. Sharing continues to encode the figure in the link.
+The Three.js application and contribution snapshot ship as one Worker with static assets. The Worker serves the public roster, prepares social preview metadata on the homepage, and receives anonymous launch milestones. D1 stores curated public claims and visit-level launch metrics in separate tables. A session figure remains in the browser. Sharing continues to encode the figure in the link.
 
 GitHub Actions validates pull requests without deployment credentials. Main branch, scheduled, and manual production runs build the full GitHub snapshot, apply D1 migrations, and deploy the Worker. The deployment waits for GitHub's production environment protections when they are configured. See [contribution lookup availability](contribution-availability.md) for snapshot freshness and rollout checks.
 
 ## Runtime contract
 
 - `GET /api/claims` returns a JSON array of `{ login, figure }` records.
-- The public endpoint accepts only read requests. A database error returns HTTP 503 and the UI reports that the roster is unavailable.
-- Static requests use the Cloudflare assets binding. No second roster file ships with the app.
+- The roster endpoint accepts only read requests. A roster database error returns HTTP 503 and the UI reports that the roster is unavailable.
+- `POST /api/launch-events` accepts same-origin anonymous milestones. The existing migration step creates the metrics table. See the [community launch plan](community-launch.md) for the report and release check.
+- Static requests use the Cloudflare assets binding. The Worker writes the absolute preview image URL into the homepage metadata on the request hostname.
 - A local D1 database uses the committed migration. The production database ID replaces the local placeholder in Wrangler configuration.
 
 ## Acceptance
@@ -33,6 +34,6 @@ When the final hostname is known, SRE confirms an active Cloudflare zone and att
 
 ## Curate the roster
 
-A maintainer can insert or update reviewed, public entries with D1 via the dashboard or a parameterized internal tool. The `figure` column stores the part and palette selection object used by the share link. The login is unique without regard to case. The app exposes only the login and figure. Nothing in the public UI writes to D1.
+A maintainer can insert, update, or withdraw consented public entries through D1. For a withdrawal, select the matching login and remove its row after confirming the request. The `figure` column stores the part and palette selection object used by the share link. The login is unique without regard to case. The roster only exposes the login and figure and accepts reads from the public app.
 
 Platform references cover release permissions, migrations, protected environments, and domain setup. [Workers permissions](https://developers.cloudflare.com/workers/authorization/workers/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [GitHub environments](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments), [Cloudflare Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
