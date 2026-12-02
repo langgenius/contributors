@@ -4,6 +4,36 @@ const maxEventBytes = 512
 const knownMilestones = Object.values(milestones).reduce((mask, value) => mask | value, 0)
 const visitPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const noStore = { 'Cache-Control': 'no-store' }
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "style-src-attr 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "worker-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'"
+].join('; ')
+
+function mediaType(message) {
+  return message.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase()
+}
+
+function secureResponse(response) {
+  const secured = new Response(response.body, response)
+  secured.headers.set('X-Content-Type-Options', 'nosniff')
+  if (mediaType(secured) === 'text/html') {
+    secured.headers.set('Content-Security-Policy', contentSecurityPolicy)
+    secured.headers.set('X-Frame-Options', 'DENY')
+    secured.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+    if (!secured.headers.has('Referrer-Policy')) secured.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  }
+  return secured
+}
 
 async function eventPayload(request) {
   if (!request.body || Number(request.headers.get('content-length')) > maxEventBytes) return null
@@ -32,6 +62,7 @@ async function launchEvent(request, env, url) {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { ...noStore, Allow: 'POST' } })
   if (request.headers.get('Origin') !== url.origin) return new Response(null, { status: 403, headers: noStore })
   if (request.headers.get('Sec-GPC') === '1') return new Response(null, { status: 204, headers: noStore })
+  if (mediaType(request) !== 'application/json') return new Response(null, { status: 415, headers: noStore })
   const payload = await eventPayload(request)
   const { visit, source, campaign, language, progress } = payload || {}
   if (!payload || Object.keys(payload).length !== 5 || typeof visit !== 'string' || !visitPattern.test(visit) || !launchSources.includes(source) || !['en', 'zh-CN', 'ja'].includes(language) ||
@@ -40,6 +71,9 @@ async function launchEvent(request, env, url) {
     return new Response(null, { status: 400, headers: noStore })
   }
   try {
+    const key = request.headers.get('CF-Connecting-IP') || 'unidentified'
+    const { success } = await env.LAUNCH_EVENT_LIMIT.limit({ key })
+    if (!success) return new Response(null, { status: 429, headers: { ...noStore, 'Retry-After': '60' } })
     await env.DB.prepare(`INSERT INTO launch_visits (visit, source, campaign, language, progress) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(visit) DO UPDATE SET progress = launch_visits.progress | excluded.progress
       WHERE (launch_visits.progress | excluded.progress) <> launch_visits.progress`)
@@ -68,7 +102,7 @@ async function claims(request, env) {
 
 async function asset(request, env, url) {
   const response = await env.ASSETS.fetch(request)
-  if (url.pathname !== '/' || request.method !== 'GET' || !response.ok || !response.headers.get('Content-Type')?.startsWith('text/html')) return response
+  if (url.pathname !== '/' || request.method !== 'GET' || !response.ok || mediaType(response) !== 'text/html') return response
   const image = new URL('/brand/share-preview.jpg', url).href
   return new HTMLRewriter()
     .on('meta[property="og:url"]', { element: element => element.setAttribute('content', new URL('/', url).href) })
@@ -76,12 +110,15 @@ async function asset(request, env, url) {
     .transform(response)
 }
 
+function route(request, env, url) {
+  if (url.pathname === '/api/claims') return claims(request, env)
+  if (url.pathname === '/api/launch-events') return launchEvent(request, env, url)
+  if (url.pathname.startsWith('/api/')) return new Response(null, { status: 404 })
+  return asset(request, env, url)
+}
+
 export default {
-  fetch(request, env) {
-    const url = new URL(request.url)
-    if (url.pathname === '/api/claims') return claims(request, env)
-    if (url.pathname === '/api/launch-events') return launchEvent(request, env, url)
-    if (url.pathname.startsWith('/api/')) return new Response(null, { status: 404 })
-    return asset(request, env, url)
+  async fetch(request, env) {
+    return secureResponse(await route(request, env, new URL(request.url)))
   }
 }
