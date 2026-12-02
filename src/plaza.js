@@ -2,6 +2,7 @@ import * as T from 'three'
 import { makeFigure, makeVinylMaterial } from './figurine.js'
 
 const plazaCapacity = 126
+const shelfCapacity = 12
 const shadowSize = 32
 const shadowPixels = new Uint8Array(shadowSize * shadowSize * 4)
 for (let i = 0; i < shadowSize * shadowSize; i++) {
@@ -32,7 +33,7 @@ function smallGroupSlots(count) {
   return Array.from({ length: count }, (_, i) => {
     const row = Math.floor(i / columns)
     const rowLength = Math.min(columns, count - row * columns)
-    const x = (i % columns - (rowLength - 1) / 2) * 2.15
+    const x = (i % columns - (rowLength - 1) / 2) * 2.15 + (row % 2 ? 0.6 : 0)
     return { row, x, z: -row * 2.7, scale: 1, rotation: 0.04 }
   }).sort((a, b) => a.row - b.row || Math.abs(a.x) - Math.abs(b.x))
 }
@@ -120,10 +121,10 @@ export function createPlaza(node) {
     const narrow = width < 480
     camera.aspect = width / height
     camera.fov = narrow ? 45 : 39
-    if (figureCount <= 7) {
-      const distance = figureCount <= 1 ? (narrow ? 7.5 : 7) : (narrow ? 14.2 : 11.2)
-      camera.position.set(figureCount <= 1 ? 0.85 : 1.6, 3.9, distance)
-      camera.lookAt(0, figureCount <= 1 ? 1.65 : 1.35, figureCount > 4 ? -0.9 : 0)
+    if (figureCount <= shelfCapacity) {
+      const distance = figureCount <= 1 ? (narrow ? 7.5 : 7) : (narrow ? 12.8 : 11.2)
+      camera.position.set(figureCount <= 1 ? 0.85 : 1.6, figureCount > 4 ? 6.2 : 3.9, distance)
+      camera.lookAt(0, figureCount <= 1 ? 1.65 : 1.35, -Math.floor(Math.max(0, figureCount - 1) / 4) * 0.9)
     } else {
       camera.position.set(5.3, 8.2, narrow ? 17.7 : 17.0)
       camera.lookAt(0.15, 1.3, Math.max(-3.7, 7 - Math.floor(figureCount / 14) * 1.35))
@@ -150,7 +151,7 @@ export function createPlaza(node) {
       }
     }
     figureCount = visible.length
-    const placements = figureCount <= 7 ? smallGroupSlots(figureCount) : slots
+    const placements = figureCount <= shelfCapacity ? smallGroupSlots(figureCount) : slots
     const figures = visible.map((entry, index) => {
       const { x, z, scale, rotation } = placements[index]
       const selected = entry === focused

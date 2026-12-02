@@ -19,7 +19,6 @@ const publishReturn = pageUrl.searchParams.get('publish')
 const restored = readShareUrl(location.hash)
 let shared = publishReturn ? null : restored
 const heroTitle = shared ? 'h2' : 'h1'
-const studioTitle = shared ? 'h1' : 'h2'
 const attribution = launchAttribution(new URL(location.href), shared)
 const trackLaunch = import.meta.env.DEV ? () => {} : launchTracker(absoluteBase, attribution)
 const difyWebsite = new URL('https://dify.ai/')
@@ -30,7 +29,7 @@ const previewColumns = Math.max(...Object.values(counts))
 const groups = Object.keys(pickerGroups)
 const wordmark = `<img src="${logoSource}" alt="Dify"><span data-text="brand"></span>`
 const text = key => `<span data-text="${key}"></span>`
-const button = (action, key, image, cls = 'soft') => `<button class="${cls}" data-action="${action}">${image ? icon(image, 17) : ''}${text(key)}</button>`
+const button = (action, key, image, cls = 'soft') => `<button type="button" class="${cls}" data-action="${action}">${image ? icon(image, 17) : ''}${text(key)}</button>`
 
 app.innerHTML = `
   <a class="skip-link" href="#main">${text('skip')}</a>
@@ -53,11 +52,24 @@ app.innerHTML = `
       <div class="intro">
         <${heroTitle} class="hero-title"><span data-text="heroLine1"></span> <em data-text="heroLine2"></em></${heroTitle}>
         <p class="hero-intro" data-text="intro"></p>
+        <div class="hero-links">
+          <a class="primary studio-jump" href="#studio">${text('tryStudio')}${icon('right', 18)}</a>
+          <a class="soft" href="#plaza">${text('explorePlaza')}</a>
+        </div>
+      </div>
+      <div class="hero-art"><img src="${base}brand/studio-hero.webp" alt="" fetchpriority="high" width="1120" height="900"></div>
+    </section>
+    <section class="lookup-section" aria-labelledby="lookup-heading">
+      <div class="lookup-context">
+        <div class="lookup-icon">${icon('github', 22)}</div>
+        <div>
+          <h2 id="lookup-heading" data-text="first"></h2>
+          <p data-text="lookupIntro"></p>
+        </div>
+      </div>
+      <div class="lookup-body">
         <form id="lookup" novalidate>
-          <div class="lookup-labels">
-            <label for="handle" data-text="username"></label>
-            <a href="https://github.com/${repository}">${icon('github', 16)}<span>${repository}</span></a>
-          </div>
+          <label class="sr-only" for="handle" data-text="username"></label>
           <div class="lookup-controls">
             <div class="handle-field">
               <span aria-hidden="true">@</span>
@@ -65,100 +77,99 @@ app.innerHTML = `
             </div>
             <button class="primary" type="submit" id="lookup-submit" data-text="find"></button>
           </div>
-          <p class="lookup-help" id="lookup-help" data-text="lookupHelp"></p>
+          <p class="lookup-help" id="lookup-help"><a href="https://github.com/${repository}">${repository}</a> · ${text('lookupHelp')}</p>
         </form>
         <div id="lookup-result" aria-live="polite" aria-atomic="true"></div>
         <a class="text-link lookup-support" href="https://discord.gg/8Tpq4AcN9c" data-text="lookupSupport" hidden></a>
-        <div class="hero-links">
-          <a class="studio-jump" href="#studio">${text('tryStudio')}</a>
-          <a class="text-link" href="https://github.com/${repository}/contribute" data-text="firstIssues"></a>
-        </div>
       </div>
-      <section class="hero-scene" id="plaza" data-label="plaza" tabindex="-1">
-        <span id="scene-description" role="img" class="sr-only" data-label="crowdImage" hidden></span>
-        <div class="scene-marker">${text('plaza')}</div>
-        <p id="scene-status" class="scene-status" hidden></p>
-        <div class="scene-caption" id="claim-caption" hidden><strong id="claim-count"></strong></div>
-        <div class="featured-label" id="featured-label" hidden>
-          <div><span data-text="plazaFocus"></span><strong id="featured-handle"></strong></div>
-          <a id="featured-public" target="_blank" rel="noopener noreferrer" data-label="viewPublished" hidden>${icon('link', 19)}</a>
-          <a id="featured-profile" target="_blank" rel="noopener noreferrer" data-label="profile" data-title="profile">${icon('github', 19)}</a>
-          <button id="clear-feature" type="button" data-label="clearFocus" data-title="clearFocus">${icon('close', 18)}</button>
-        </div>
-        <p class="scene-failure" data-text="webgl" hidden></p>
-      </section>
     </section>
     <section class="studio${shared ? ' shared-view' : ''}" id="studio" data-label="studioTitle" tabindex="-1">
-      <div class="section-heading"><${studioTitle} data-text="studioTitle"></${studioTitle}><p data-text="studioIntro"></p></div>
+      <div class="section-heading"><h2 data-text="studioTitle"></h2></div>
       <div class="studio-grid">
-        <div id="preview" class="preview">
-          <div class="stage-label">${text('preview')}</div>
-          <p class="preview-failure" data-text="webgl" hidden></p>
-          <div class="preview-tools">
-            <button data-action="left" data-label="left" data-title="left">${icon('left', 18)}</button>
-            <span class="drag-hint" data-text="drag"></span><span class="touch-hint" data-text="swipe"></span>
-            <button data-action="right" data-label="right" data-title="right">${icon('right', 18)}</button>
+        <div class="studio-stage">
+          <div id="preview" class="preview" role="group" data-label="preview">
+            <p class="preview-failure" data-text="webgl" hidden></p>
+            <div class="preview-tools">
+              <button type="button" data-action="left" data-label="left" data-title="left">${icon('left', 18)}</button>
+              <span class="drag-hint" data-text="drag"></span><span class="touch-hint" data-text="swipe"></span>
+              <button type="button" data-action="right" data-label="right" data-title="right">${icon('right', 18)}</button>
+            </div>
           </div>
+          <div class="stage-actions">
+            ${button('share-x', 'share', 'brandX', 'primary')}
+            ${button('copy', 'copy', 'link')}
+            <details class="download-options">
+              <summary class="soft">${icon('download', 17)}${text('downloadTitle')}</summary>
+              <div class="download-panel">
+                ${button('png', 'png')}
+                ${button('stl', 'stl')}
+                <p class="export-help" data-text="exportHelp"></p>
+              </div>
+            </details>
+          </div>
+          <p id="export-status" role="status"></p>
         </div>
         <div class="shared-story" id="shared-story"${shared ? '' : ' hidden'}>
           <h1 id="shared-title"></h1>
           <div class="shared-record" id="shared-record" aria-live="polite"></div>
           <div class="shared-actions">
             <a class="primary" id="find-own" href="#lookup">${text('findOwn')}${icon('right', 17)}</a>
-            <a class="text-link" id="remix-figure" href="#studio" data-text="remixFigure"></a>
+            <a class="soft" id="remix-figure" href="#studio" data-text="remixFigure"></a>
             ${button('share-x', 'share', 'brandX')}
           </div>
         </div>
         <div class="workbench">
-          <div class="workbench-header"><h3 data-text="build"></h3>${button('shuffle', 'shuffle', 'shuffle')}</div>
+          <div class="workbench-header">
+            <h3 data-text="build"></h3>
+            <div class="edit-actions">${button('shuffle', 'shuffle', 'shuffle')}${button('reset', 'reset', 'undo')}</div>
+          </div>
           <div class="picker-tabs" id="picker-tabs" role="tablist" data-label="pickerSections"></div>
           <div class="picker-panel" id="picker-panel" role="tabpanel" tabindex="0">
             <div class="part-grid" id="part-grid" role="group" data-label="figureParts"></div>
             <div class="style-box" id="style-box">
-              <h4 class="sr-only" id="style-heading"></h4>
+              <h4 id="style-heading"></h4>
               <div class="style-list" id="style-list" role="group" aria-labelledby="style-heading"
                 style="--part-previews:url('${previewsSource}');--preview-grid:${previewColumns * 100}% ${parts.length * 100}%"></div>
             </div>
             <div id="palettes" class="palettes"></div>
           </div>
-        </div>
-      </div>
-      <div class="studio-tools">
-        <div class="studio-actions">
-          <div class="studio-buttons">
-            <button class="primary" data-action="join" aria-describedby="join-note">${icon('plus', 17)}<span></span></button>
-            ${button('publish', 'publish', 'github')}
-            ${button('reset', 'reset', 'undo')}
-          </div>
-          <div class="join-feedback">
-            <p id="join-note" aria-live="polite"></p>
-            <button class="text-button" data-action="locate" data-text="seeFigure" hidden></button>
-          </div>
-        </div>
-        <div class="export-box">
-          <div>
-            <h4 data-text="shareTitle"></h4>
-            <div class="exports">
-              ${button('share-x', 'share', 'brandX')}
-              ${button('copy', 'copy', 'link')}
-              <a class="soft" id="published-link" data-text="viewPublished" hidden></a>
+          <div class="studio-tools">
+            <div class="studio-buttons">
+              ${button('publish', 'publish', 'github', 'primary')}
+              <button type="button" class="soft" data-action="join" aria-describedby="join-note">${icon('plus', 17)}<span></span></button>
             </div>
-          </div>
-          <div>
-            <h4 data-text="downloadTitle"></h4>
-            <div class="exports">
-              ${button('png', 'png', 'download')}
-              ${button('stl', 'stl', 'download')}
+            <div class="join-feedback">
+              <p id="join-note" aria-live="polite"></p>
+              <button type="button" class="text-button" data-action="locate" data-text="seeFigure" hidden></button>
             </div>
-            <p class="export-help" data-text="exportHelp"></p>
+            <p id="studio-status" aria-live="polite"></p>
+            <a class="text-link" id="published-link" data-text="viewPublished" hidden></a>
           </div>
-          <p id="studio-status" aria-live="polite"></p>
         </div>
       </div>
     </section>
-    <section class="roster" id="roster">
-      <div class="section-heading"><h2 data-text="roster"></h2><p id="roster-intro" data-text="rosterIntro" hidden></p></div>
-      <div id="roster-entries"></div>
+    <section class="plaza" id="plaza" aria-labelledby="plaza-heading" tabindex="-1">
+      <div class="section-heading">
+        <div><h2 id="plaza-heading" data-text="plaza"></h2><p data-text="plazaIntro"></p></div>
+        <strong id="claim-caption" class="scene-caption" hidden><span id="claim-count"></span></strong>
+      </div>
+      <div class="plaza-grid">
+        <div class="hero-scene" id="hero-scene">
+          <span id="scene-description" role="img" class="sr-only" data-label="crowdImage" hidden></span>
+          <p id="scene-status" class="scene-status" hidden></p>
+          <div class="featured-label" id="featured-label" tabindex="-1" aria-labelledby="featured-handle" hidden>
+            <div><span data-text="plazaFocus"></span><strong id="featured-handle" aria-live="polite"></strong></div>
+            <a id="featured-public" target="_blank" rel="noopener noreferrer" data-title="viewPublished" hidden>${icon('link', 18)}${text('viewPublished')}</a>
+            <a id="featured-profile" target="_blank" rel="noopener noreferrer" data-label="profile" data-title="profile">${icon('github', 18)}</a>
+            <button id="clear-feature" type="button" data-label="clearFocus" data-title="clearFocus">${icon('close', 18)}</button>
+          </div>
+          <p class="scene-failure" data-text="webgl" hidden></p>
+        </div>
+        <section class="roster" id="roster" aria-labelledby="roster-heading" tabindex="-1">
+          <h3 id="roster-heading" data-text="roster"></h3><p id="roster-intro" data-text="rosterIntro" hidden></p>
+          <div id="roster-entries"></div>
+        </section>
+      </div>
     </section>
   </main>
   <footer>
@@ -166,7 +177,7 @@ app.innerHTML = `
     <div class="footer-links">
       <a href="https://github.com/langgenius/contributors" data-text="projectSource"></a>
       <a href="${difyWebsite}" data-text="website"></a>
-      <a href="https://github.com/${repository}">${repository}</a>
+      <a href="https://github.com/${repository}/contribute" data-text="firstIssues"></a>
     </div>
   </footer>
   <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-heading">
@@ -192,6 +203,7 @@ const result = document.querySelector('#lookup-result')
 const lookupSupport = document.querySelector('.lookup-support')
 const studio = document.querySelector('#studio')
 const plaza = document.querySelector('#plaza')
+const scene = document.querySelector('#hero-scene')
 const roster = document.querySelector('#roster')
 const sectionAnchors = new Map([['#studio', studio], ['#plaza', plaza], ['#hero-scene', plaza], ['#roster', roster]])
 const sharedStory = document.querySelector('#shared-story')
@@ -204,6 +216,8 @@ const styleBox = document.querySelector('#style-box')
 const styleList = document.querySelector('#style-list')
 const paletteNode = document.querySelector('#palettes')
 const studioStatus = document.querySelector('#studio-status')
+const exportStatus = document.querySelector('#export-status')
+const downloadOptions = document.querySelector('.download-options')
 const joinLabel = document.querySelector('[data-action="join"] span')
 const joinNote = document.querySelector('#join-note')
 const locateButton = document.querySelector('[data-action="locate"]')
@@ -275,7 +289,6 @@ function pngDetails(record) {
 
 function renderResult() {
   result.replaceChildren()
-  document.querySelector('.studio-jump').hidden = Boolean(contribution)
   result.classList.toggle('has-contribution', Boolean(contribution))
   const busy = lookupState?.[0] === 'looking'
   form.setAttribute('aria-busy', String(busy))
@@ -303,6 +316,7 @@ function renderResult() {
 function renderSharedStory() {
   if (!viewingShare) return
   sharedTitle.textContent = shared.login ? strings.sharedBy(shared.login) : strings.sharedFigure
+  sharedTitle.classList.toggle('long-handle', (shared.login?.length ?? 0) > 22)
   sharedRecord.replaceChildren()
   if (sharedContribution) {
     const label = Object.assign(document.createElement('p'), { className: 'result-identity', textContent: strings.first })
@@ -321,7 +335,9 @@ function renderJoin() {
 
 function status(key) {
   studioState = key
-  studioStatus.textContent = key ? strings[key] : ''
+  const publishing = key?.startsWith('publish') || ['signInError', 'signInRequired', 'indexUnavailable'].includes(key)
+  studioStatus.textContent = publishing ? strings[key] : ''
+  exportStatus.textContent = key && !publishing ? strings[key] : ''
 }
 
 function draftLink() {
@@ -464,7 +480,7 @@ handle.addEventListener('input', () => {
 })
 
 try {
-  updatePlaza = createPlaza(plaza)
+  updatePlaza = createPlaza(scene)
 } catch {
   updatePlaza = undefined
 }
@@ -496,7 +512,6 @@ function paintEditor() {
 
   styleBox.hidden = part === 'skin'
   if (!styleBox.hidden) {
-    styleList.dataset.count = counts[part]
     document.querySelector('#style-heading').textContent = strings.stylesHeading(strings.partLabels[part])
     const row = parts.indexOf(part) * 100 / (parts.length - 1)
     styleList.innerHTML = strings.styles[part].map((name, index) => `
@@ -574,7 +589,7 @@ function rosterEntries() {
   return [temporary, ...publicEntries.filter(entry => entry.login.toLowerCase() !== temporary.login.toLowerCase())]
 }
 
-function focusFigure(login, returnFocus) {
+function focusFigure(login, returnFocus, reveal = false) {
   const entries = rosterEntries()
   const focused = login ? entries.find(entry => entry.login.toLowerCase() === login.toLowerCase()) : null
   if (featuredLogin !== focused?.login) spotlightReturn = undefined
@@ -590,16 +605,20 @@ function focusFigure(login, returnFocus) {
   updatePlaza?.(entries, featuredLogin)
   if (returnFocus && focused) {
     spotlightReturn = returnFocus
-    plaza.scrollIntoView({ block: 'center' })
-    clearFeature.focus({ preventScroll: true })
+    if (reveal || window.matchMedia('(max-width: 780px)').matches) {
+      scene.scrollIntoView({ block: 'nearest' })
+      featureLabel.focus({ preventScroll: true })
+    } else {
+      returnFocus()?.focus({ preventScroll: true })
+    }
   }
 }
 
 clearFeature.addEventListener('click', () => {
   const restoreFocus = spotlightReturn
   focusFigure(null)
-  const returnTarget = restoreFocus?.() || document.querySelector('.studio-jump:not([hidden]), .next-step')
-  returnTarget?.focus()
+  const returnTarget = restoreFocus?.() || plaza
+  returnTarget.focus()
 })
 
 function refreshRoster(entries = rosterEntries()) {
@@ -613,10 +632,8 @@ function refreshRoster(entries = rosterEntries()) {
     const item = Object.assign(document.createElement('button'), { type: 'button', className: 'roster-figure' })
     item.dataset.login = entry.login
     item.setAttribute('aria-pressed', String(entry.login === featuredLogin))
-    item.append(
-      Object.assign(document.createElement('strong'), { textContent: `@${entry.login}` }),
-      Object.assign(document.createElement('span'), { textContent: strings[entry === temporary ? 'thisVisit' : 'published'] })
-    )
+    item.append(Object.assign(document.createElement('strong'), { textContent: `@${entry.login}` }))
+    if (entry === temporary) item.append(Object.assign(document.createElement('span'), { textContent: strings.thisVisit }))
     item.addEventListener('click', () => focusFigure(entry.login, () => rosterNode.querySelector(`[data-login="${CSS.escape(entry.login)}"]`)))
     rosterNode.append(item)
   }
@@ -656,6 +673,7 @@ function showSharedFigure(selection) {
   sharedStory.hidden = false
   studio.classList.add('shared-view')
   document.querySelector('.hero').before(studio)
+  setHeroHeading('h2')
   applyLanguage(selection.language)
   setFigure(selection.figure)
   preview?.reset()
@@ -667,9 +685,18 @@ function showEditor(keepFigure) {
   viewingShare = false
   sharedStory.hidden = true
   studio.classList.remove('shared-view')
-  roster.before(studio)
+  plaza.before(studio)
+  setHeroHeading('h1')
   preview?.reset()
   if (!keepFigure) setFigure({ ...initial })
+}
+
+function setHeroHeading(tag) {
+  const heading = document.querySelector('.hero-title')
+  if (heading.localName === tag) return
+  const next = Object.assign(document.createElement(tag), { className: heading.className })
+  next.append(...heading.childNodes)
+  heading.replaceWith(next)
 }
 
 function scrollToSection(behavior = 'auto') {
@@ -718,7 +745,13 @@ document.querySelector('#find-own').addEventListener('click', event => {
   form.scrollIntoView({ block: 'center' })
   handle.focus({ preventScroll: true })
 })
+downloadOptions.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !downloadOptions.open) return
+  downloadOptions.open = false
+  downloadOptions.querySelector('summary').focus()
+})
 app.addEventListener('click', event => {
+  if (downloadOptions.open && !downloadOptions.contains(event.target)) downloadOptions.open = false
   const editorLink = event.target.closest('a[href="#studio"]')
   if (!viewingShare || !editorLink || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
@@ -768,7 +801,7 @@ studio.addEventListener('click', async event => {
     focusFigure(contribution.login)
     renderJoin()
   }
-  if (action === 'locate') focusFigure(temporary?.login, () => locateButton)
+  if (action === 'locate') focusFigure(temporary?.login, () => locateButton, true)
   if (action === 'share-x') await shareToX()
   if (action === 'publish') {
     clicked.disabled = true
@@ -793,6 +826,8 @@ studio.addEventListener('click', async event => {
     }
   }
   if (action === 'png' || action === 'stl') {
+    downloadOptions.open = false
+    downloadOptions.querySelector('summary').focus({ preventScroll: true })
     const contributor = contribution
     const name = `dify-${contributor?.login || 'figure'}${action === 'stl' ? '-80mm' : ''}.${action}`
     clicked.disabled = true
