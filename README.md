@@ -32,11 +32,13 @@ npm test
 npm run build
 ```
 
-Local development uses GitHub’s public endpoints if a static index is unavailable. To build the index locally, set `GITHUB_TOKEN` in the environment and run `npm run index`.
+Vite development uses GitHub’s public endpoints if a complete static index is unavailable. To build the index locally, set `GITHUB_TOKEN` in the environment and run `npm run index`.
 
 ## Deploy to Cloudflare Workers
 
 [GitHub Actions](.github/workflows/workers.yml) builds the site and contribution snapshot. Production runs apply D1 migrations and deploy the Worker with its static assets. See the [SRE handoff](docs/design/workers-deployment.md#sre-handoff) for the account, token, database, and domain setup.
+
+Production contribution lookups use the published snapshot. Recent contributions appear after the next successful scheduled deployment. See [contribution lookup availability](docs/design/contribution-availability.md) for the launch checks.
 
 To test the complete app locally, run:
 

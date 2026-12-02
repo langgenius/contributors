@@ -2,7 +2,7 @@
 
 The Three.js application and contribution snapshot ship as one Worker with static assets. The Worker handles the public-roster endpoint. D1 stores only curated public claims, keyed by GitHub login. A session figure remains in the browser. Sharing continues to encode the figure in the link.
 
-GitHub Actions validates pull requests without deployment credentials. The main branch and manual production runs build the full GitHub snapshot, apply D1 migrations, and deploy the Worker. The deployment waits for GitHub's production environment protections when they are configured.
+GitHub Actions validates pull requests without deployment credentials. Main branch, scheduled, and manual production runs build the full GitHub snapshot, apply D1 migrations, and deploy the Worker. The deployment waits for GitHub's production environment protections when they are configured. See [contribution lookup availability](contribution-availability.md) for snapshot freshness and rollout checks.
 
 ## Runtime contract
 

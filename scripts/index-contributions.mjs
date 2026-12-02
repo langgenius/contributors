@@ -133,6 +133,7 @@ async function indexCommits() {
 await Promise.all([indexIssues(), indexCommits()])
 
 const sorted = Object.fromEntries(Object.entries(contributors).sort(([a], [b]) => a.localeCompare(b)))
+if (!samplePages && !Object.keys(sorted).length) throw new Error('The contribution scan returned no contributors')
 await fs.mkdir(dirname(output), { recursive: true })
 await fs.writeFile(output, JSON.stringify({ repository, complete: !samplePages, generatedAt: new Date().toISOString(), contributors: sorted }))
 console.log(`Indexed ${Object.keys(sorted).length} contributors in ${repository}.`)

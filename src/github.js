@@ -41,6 +41,13 @@ export function contributionUrl(repository, event) {
   return `https://github.com/${repository}/${directories[event.kind]}/${event.ref}`
 }
 
+export function contributionIndex(data, repository) {
+  const contributors = data?.contributors
+  if (data?.repository !== repository || !contributors || typeof contributors !== 'object' || Array.isArray(contributors)) return null
+  if (data.complete === true && !Object.keys(contributors).length) return null
+  return data
+}
+
 export function contributorNumber(index, login) {
   const contributors = index?.contributors
   const key = login.toLowerCase()
@@ -82,10 +89,12 @@ async function findFirstCommit(repository, login, signal) {
   return earliest
 }
 
-export async function lookup(login, repository, index, signal) {
+export async function lookup(login, repository, { index, signal, allowLive = false } = {}) {
   const key = login.toLowerCase()
   const contributors = index?.contributors
   const cached = contributors && Object.hasOwn(contributors, key) ? contributors[key] : null
+  if (index?.complete === true) return cached
+  if (!allowLive) throw new Error('indexUnavailable')
   if (cached) return cached
   const { body: user } = await github(`/users/${encodeURIComponent(login)}`, signal)
   const canonical = user.login

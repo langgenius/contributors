@@ -2,7 +2,7 @@ import { createPlaza, guestCount } from './plaza.js'
 import { counts, initial, normalizeFigure, palettes, parts, randomFigure } from './figurine.js'
 import { createStudio } from './studio.js'
 import { icon } from './icons.js'
-import { contributionUrl, contributorNumber, lookup, normalizeLogin } from './github.js'
+import { contributionIndex, contributionUrl, contributorNumber, lookup, normalizeLogin } from './github.js'
 import { messages } from './locale.js'
 import { pickerGroups } from './options.js'
 import { languages, makeShareUrl, readShareUrl, saveFile, xIntent } from './share.js'
@@ -153,8 +153,6 @@ const languageField = document.querySelector('#language')
 const shareLink = document.querySelector('#share-x')
 const featureLabel = document.querySelector('#featured-label')
 const clearFeature = document.querySelector('#clear-feature')
-const snapshot = fetch(`${base}data/contributions.json`)
-  .then(response => response.ok ? response.json() : null).catch(() => null)
 const shared = readShareUrl(location.hash)
 let language = shared?.language || 'en'
 let strings = messages[language]
@@ -170,6 +168,7 @@ let rosterStatus = 'rosterLoading'
 let lookupState
 let studioState
 let generation
+let snapshot
 let preview
 let updatePlaza = () => {}
 
@@ -231,6 +230,18 @@ function syncShare() {
   shareLink.href = xIntent(strings.shareText(contribution?.login), figureLink())
 }
 
+function loadSnapshot() {
+  snapshot ??= fetch(`${base}data/contributions.json`, { signal: AbortSignal.timeout(15_000) })
+    .then(response => response.ok ? response.json() : null)
+    .then(data => contributionIndex(data, repository))
+    .catch(() => null)
+    .then(index => {
+      if (!index?.complete) snapshot = undefined
+      return index
+    })
+  return snapshot
+}
+
 async function findContribution(login) {
   generation?.abort()
   generation = new AbortController()
@@ -242,15 +253,16 @@ async function findContribution(login) {
   syncShare()
   if (!login) return
   try {
-    const snapshotData = await snapshot
-    const index = snapshotData?.repository === repository ? snapshotData : null
-    const found = await lookup(login, repository, index, AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]))
+    const index = await loadSnapshot()
+    if (request.signal.aborted) return
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(20_000)])
+    const found = await lookup(login, repository, { index, signal, allowLive: import.meta.env.DEV })
     if (request.signal.aborted) return
     contribution = found && { ...found, number: contributorNumber(index, found.login) }
-    lookupState = found ? null : ['noContribution', login]
+    lookupState = found ? null : [index?.complete ? 'notIndexed' : 'noContribution', login]
   } catch (error) {
     if (request.signal.aborted) return
-    lookupState = [['notfound', 'limit'].includes(error.message) ? error.message : 'github']
+    lookupState = [['notfound', 'limit', 'indexUnavailable'].includes(error.message) ? error.message : 'github']
   } finally {
     if (!request.signal.aborted) {
       renderResult()
