@@ -27,14 +27,22 @@ function seeded(seed) {
   }
 }
 
-function smallGroupSlots(count) {
-  const columns = Math.min(4, count)
-  return Array.from({ length: count }, (_, i) => {
-    const row = Math.floor(i / columns)
-    const rowLength = Math.min(columns, count - row * columns)
-    const x = (i % columns - (rowLength - 1) / 2) * 2.15
-    return { row, x, z: -row * 2.7, scale: 1, rotation: 0.04 }
-  }).sort((a, b) => a.row - b.row || Math.abs(a.x) - Math.abs(b.x))
+function crowdSlots(count, columns) {
+  const rows = Math.ceil(count / columns)
+  const random = seeded(30917)
+  return Array.from({ length: rows }, (_, row) => {
+    const length = Math.floor(count / rows) + Number(row < count % rows)
+    return Array.from({ length }, (_, column) => {
+      const offset = column - (length - 1) / 2
+      return {
+        offset,
+        x: offset * 2.62 + (row % 2 ? 0.32 : 0),
+        z: -row * 6.4,
+        scale: 0.94 + random() * 0.12,
+        rotation: (random() - 0.5) * 0.46
+      }
+    }).sort((a, b) => Math.abs(a.offset) - Math.abs(b.offset))
+  }).flat()
 }
 
 export function lightScene(scene, lower = 0xb0b6ee) {
@@ -94,19 +102,14 @@ export function createPlaza(node) {
   const scene = new T.Scene()
   scene.fog = new T.Fog(0x4652d2, 18, 56)
   lightScene(scene, 0x8193ee)
-  const camera = new T.PerspectiveCamera(41, 1, 0.1, 100)
-  const random = seeded(30917)
+  const camera = new T.OrthographicCamera(-3, 3, 3, -3, 0.1, 500)
+  camera.position.set(0.8, 8.6, 12)
+  camera.lookAt(0, 0, 0)
+  camera.updateMatrixWorld()
   const shadowGeo = new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2)
   const shadow = new T.InstancedMesh(shadowGeo, contactShadow(0x1a1b79, 0.51), plazaCapacity)
   shadow.count = 0
   const matrix = new T.Matrix4()
-  const slots = Array.from({ length: plazaCapacity }, (_, i) => {
-    const row = Math.floor(i / 14)
-    const column = i % 14
-    const x = (column - 6.5) * 2.34 + (row % 2 ? 1.12 : 0) + (random() - 0.5) * 0.52
-    const z = 7.0 - row * 2.70 + (random() - 0.5) * 0.7
-    return { row, column, x, z, scale: 0.83 + random() * 0.26, rotation: (random() - 0.43) * 0.84 }
-  }).sort((a, b) => a.row - b.row || Math.abs(a.column - 6.5) - Math.abs(b.column - 6.5))
   const crowd = new T.Group()
   const spotlight = new T.Mesh(
     new T.RingGeometry(0.69, 0.87, 48).rotateX(-Math.PI / 2),
@@ -115,23 +118,14 @@ export function createPlaza(node) {
   spotlight.scale.set(1.12, 1, 0.81)
   spotlight.visible = false
   scene.add(crowd, shadow, spotlight)
-  let figureCount = 0
-  function frame(width, height) {
-    const narrow = width < 480
-    camera.aspect = width / height
-    camera.fov = narrow ? 45 : 39
-    if (figureCount <= 7) {
-      const distance = figureCount <= 1 ? (narrow ? 7.5 : 7) : (narrow ? 14.2 : 11.2)
-      camera.position.set(figureCount <= 1 ? 0.85 : 1.6, 3.9, distance)
-      camera.lookAt(0, figureCount <= 1 ? 1.65 : 1.35, figureCount > 4 ? -0.9 : 0)
-    } else {
-      camera.position.set(5.3, 8.2, narrow ? 17.7 : 17.0)
-      camera.lookAt(0.15, 1.3, Math.max(-3.7, 7 - Math.floor(figureCount / 14) * 1.35))
-    }
-    camera.updateProjectionMatrix()
-  }
-  const { render } = mountRenderer(node, scene, camera, frame)
-  return function updateFeatured(entries, focusedLogin) {
+  const bounds = new T.Box3()
+  const box = new T.Box3()
+  const corner = new T.Vector3()
+  let visible = []
+  let focused
+  let columns
+
+  function place(nextColumns) {
     const previous = crowd.children[0]
     if (previous) {
       previous.children.forEach(mesh => mesh.dispose())
@@ -139,25 +133,19 @@ export function createPlaza(node) {
       crowd.remove(previous)
     }
     spotlight.visible = false
-    const focused = entries.find(entry => entry.login === focusedLogin)
-    const visible = entries.slice(0, plazaCapacity)
-    if (focused) {
-      const index = visible.indexOf(focused)
-      if (index > 0) [visible[0], visible[index]] = [focused, visible[0]]
-      if (index === -1) {
-        visible.pop()
-        visible.unshift(focused)
-      }
-    }
-    figureCount = visible.length
-    const placements = figureCount <= 7 ? smallGroupSlots(figureCount) : slots
+    bounds.makeEmpty()
+    const placements = crowdSlots(visible.length, nextColumns)
     const figures = visible.map((entry, index) => {
       const { x, z, scale, rotation } = placements[index]
       const selected = entry === focused
       const model = makeFigure(entry.figure)
       model.position.set(x, 0.02, z)
       model.rotation.y = selected ? 0.10 : rotation
-      model.scale.setScalar(scale * (selected && figureCount > 1 ? 1.26 : 1))
+      model.scale.setScalar(scale * (selected && visible.length > 1 ? 1.18 : 1))
+      box.setFromObject(model)
+      for (const a of [box.min.x, box.max.x]) for (const b of [box.min.y, box.max.y]) for (const c of [box.min.z, box.max.z]) {
+        bounds.expandByPoint(corner.set(a, b, c).applyMatrix4(camera.matrixWorldInverse))
+      }
       matrix.makeScale(1.16 * scale, 1, 0.84 * scale)
       matrix.setPosition(x, 0.011, z)
       shadow.setMatrixAt(index, matrix)
@@ -171,6 +159,41 @@ export function createPlaza(node) {
     shadow.instanceMatrix.needsUpdate = true
     shadow.computeBoundingSphere()
     if (figures.length) crowd.add(batch(figures))
+    columns = nextColumns
+  }
+
+  function frame(width, height) {
+    const count = visible.length
+    const aspect = width / height
+    const nextColumns = count <= 3 ? Math.max(1, count)
+      : Math.min(Math.ceil(count / 2), Math.max(2, Math.round(Math.sqrt(count * aspect * 1.45))))
+    if (columns !== nextColumns) place(nextColumns)
+    if (bounds.isEmpty()) return
+    const halfHeight = Math.max((bounds.max.y - bounds.min.y) / 1.60, (bounds.max.x - bounds.min.x) / (1.78 * aspect))
+    const x = (bounds.max.x + bounds.min.x) / 2
+    const y = (bounds.max.y + bounds.min.y) / 2 + halfHeight * 0.02
+    camera.left = x - halfHeight * aspect
+    camera.right = x + halfHeight * aspect
+    camera.top = y + halfHeight
+    camera.bottom = y - halfHeight
+    scene.fog.near = -bounds.min.z * 0.76
+    scene.fog.far = -bounds.min.z * 2.35
+    camera.updateProjectionMatrix()
+  }
+
+  const { render } = mountRenderer(node, scene, camera, frame)
+  return function updateFeatured(entries, focusedLogin) {
+    focused = entries.find(entry => entry.login === focusedLogin)
+    visible = entries.slice(0, plazaCapacity)
+    if (focused) {
+      const index = visible.indexOf(focused)
+      if (index > 0) [visible[0], visible[index]] = [focused, visible[0]]
+      if (index === -1) {
+        visible.pop()
+        visible.unshift(focused)
+      }
+    }
+    columns = undefined
     if (node.clientWidth && node.clientHeight) frame(node.clientWidth, node.clientHeight)
     render()
   }
