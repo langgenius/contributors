@@ -807,7 +807,15 @@ else {
   if (publishReturn) {
     history.replaceState(null, '', '#studio')
     status(publishReturn === 'ready' ? 'publishConfirm' : 'signInError')
-    document.querySelector('[data-action="publish"]').focus()
+    const publishButton = document.querySelector('[data-action="publish"]')
+    publishButton.focus()
+    window.addEventListener('load', () => {
+      requestAnimationFrame(() => {
+        if (location.hash === '#studio' && [studio, document.body].includes(document.activeElement)) {
+          publishButton.focus()
+        }
+      })
+    }, { once: true })
   } else if (sectionAnchors.has(location.hash)) {
     requestAnimationFrame(() => scrollToSection('instant'))
   }
