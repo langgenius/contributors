@@ -22,8 +22,9 @@ export function createStudio(node) {
   const camera = new T.PerspectiveCamera(32, 1, 0.01, 40)
   const { render, renderer } = mountRenderer(node, scene, camera, (width, height) => {
     camera.aspect = width / height
-    camera.position.set(0, 2.56, width / height < 0.72 ? 9.4 : 8.3)
-    camera.lookAt(0, 1.7, 0)
+    const compact = height < 320
+    camera.position.set(0, 2.56, compact ? 10.1 : width / height < 0.72 ? 9.4 : 8.3)
+    camera.lookAt(0, compact ? 1.63 : 1.7, 0)
     camera.updateProjectionMatrix()
   })
   const canvas = renderer.domElement
@@ -58,6 +59,7 @@ export function createStudio(node) {
       const savedRatio = renderer.getPixelRatio()
       const savedAspect = camera.aspect
       const savedZ = camera.position.z
+      const savedAngle = camera.quaternion.clone()
       const size = 1080
       const image = document.createElement('canvas')
       image.width = image.height = size
@@ -72,12 +74,14 @@ export function createStudio(node) {
         renderer.setSize(size, size, false)
         camera.aspect = 1
         camera.position.z = 7.9
+        camera.lookAt(0, 1.7, 0)
         camera.updateProjectionMatrix()
         render()
         context.drawImage(canvas, 0, 0)
       } finally {
         camera.aspect = savedAspect
         camera.position.z = savedZ
+        camera.quaternion.copy(savedAngle)
         camera.updateProjectionMatrix()
         renderer.setPixelRatio(savedRatio)
         renderer.setSize(savedSize.x, savedSize.y, false)

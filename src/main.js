@@ -16,35 +16,46 @@ const text = key => `<span data-text="${key}"></span>`
 const button = (action, key, image, cls = 'soft') => `<button class="${cls}" data-action="${action}">${image ? icon(image, 17) : ''}${text(key)}</button>`
 
 app.innerHTML = `
+  <a class="skip-link" href="#main">${text('skip')}</a>
   <header class="topbar">
-    <a class="brand" href="./">${wordmark}</a>
-    <nav data-label="nav">
-      <a href="#studio">${text('studioNav')}</a>
-      <a href="#roster">${text('plazaNav')}</a>
-      <a class="nav-github" href="https://github.com/${repository}">${icon('github', 17)} GitHub</a>
+    <div class="topbar-inner">
+      <a class="brand" href="./">${wordmark}</a>
+      <nav data-label="nav">
+        <a href="#studio">${text('studioNav')}</a>
+        <a href="#roster">${text('plazaNav')}</a>
+      </nav>
       <label class="languages">${icon('globe', 17)}<select id="language" data-label="language">
         <option value="en" lang="en">English</option>
         <option value="zh-CN" lang="zh-CN">简体中文</option>
         <option value="ja" lang="ja">日本語</option>
-      </select></label>
-    </nav>
+      </select><i aria-hidden="true"></i></label>
+    </div>
   </header>
-  <main class="page">
+  <main class="page" id="main" tabindex="-1">
     <section class="hero">
       <div class="intro">
-        <p class="eyebrow" data-text="heroEyebrow"></p>
-        <h1><span data-text="heroLine1"></span><br><em data-text="heroLine2"></em></h1>
-        <p data-text="intro"></p>
-        <form id="lookup">
-          <label for="handle" data-text="username"></label>
-          <div><input id="handle" data-placeholder="placeholder" autocapitalize="none" spellcheck="false" autocomplete="off" required><button data-text="find"></button></div>
+        <h1><span data-text="heroLine1"></span> <em data-text="heroLine2"></em></h1>
+        <p class="hero-intro" data-text="intro"></p>
+        <form id="lookup" novalidate>
+          <div class="lookup-labels">
+            <label for="handle" data-text="username"></label>
+            <a href="https://github.com/${repository}">${icon('github', 16)}<span>${repository}</span></a>
+          </div>
+          <div class="lookup-controls">
+            <div class="handle-field">
+              <span aria-hidden="true">@</span>
+              <input id="handle" data-placeholder="placeholder" aria-describedby="lookup-help" autocapitalize="none" spellcheck="false" autocomplete="off" enterkeyhint="search" required>
+            </div>
+            <button class="primary" type="submit" id="lookup-submit" data-text="find"></button>
+          </div>
+          <p class="lookup-help" id="lookup-help" data-text="lookupHelp"></p>
         </form>
-        <div id="lookup-result" aria-live="polite"></div>
+        <div id="lookup-result" aria-live="polite" aria-atomic="true"></div>
         <a class="studio-jump" href="#studio">${text('tryStudio')}</a>
       </div>
       <div class="hero-scene" id="hero-scene">
         <span role="img" class="sr-only" data-label="crowdImage"></span>
-        <div class="scene-marker"><span></span>${text('plaza')}</div>
+        <div class="scene-marker">${text('plaza')}</div>
         <div class="scene-caption"><strong id="demo-count"></strong><span id="claim-count"></span></div>
         <div class="featured-label" id="featured-label" hidden>
           <div><span data-text="plazaFocus"></span><strong id="featured-handle"></strong></div>
@@ -55,14 +66,14 @@ app.innerHTML = `
       </div>
     </section>
     <section class="studio" id="studio">
-      <div class="section-heading"><p class="eyebrow" data-text="studio"></p><h2 data-text="studioTitle"></h2><p data-text="studioIntro"></p></div>
+      <div class="section-heading"><h2 data-text="studioTitle"></h2><p data-text="studioIntro"></p></div>
       <div class="studio-grid">
         <div id="preview" class="preview">
-          <div class="stage-label"><span></span>${text('preview')}</div>
+          <div class="stage-label">${text('preview')}</div>
           <p class="preview-failure" data-text="webgl" hidden></p>
           <div class="preview-tools">
             <button data-action="left" data-label="left" data-title="left">${icon('left', 18)}</button>
-            ${text('drag')}
+            <span class="drag-hint" data-text="drag"></span><span class="touch-hint" data-text="swipe"></span>
             <button data-action="right" data-label="right" data-title="right">${icon('right', 18)}</button>
           </div>
         </div>
@@ -71,26 +82,41 @@ app.innerHTML = `
           <div class="part-grid" id="part-grid" role="group" data-label="figureParts"></div>
           <div class="style-box"><h4 id="style-heading"></h4><div class="style-list" id="style-list" role="group" aria-labelledby="style-heading"></div></div>
           <div id="palettes" class="palettes"></div>
-          <div class="studio-actions">
-            ${button('join', 'join', 'plus', 'primary')}
+        </div>
+      </div>
+      <div class="studio-tools">
+        <div class="studio-actions">
+          <div class="studio-buttons">
+            <button class="primary" data-action="join" aria-describedby="join-note">${icon('plus', 17)}<span></span></button>
             ${button('reset', 'reset', 'undo')}
           </div>
-          <div class="export-box">
-            <h4 data-text="exportTitle"></h4>
+          <div class="join-feedback">
+            <p id="join-note" aria-live="polite"></p>
+            <button class="text-button" data-action="locate" data-text="seeFigure" hidden></button>
+          </div>
+        </div>
+        <div class="export-box">
+          <div>
+            <h4 data-text="shareTitle"></h4>
             <div class="exports">
-              <a class="soft" id="share-x" target="_blank" rel="noopener noreferrer">${icon('brandX', 15)}${text('share')}</a>
+              <a class="soft" id="share-x" target="_blank" rel="noopener noreferrer">${icon('brandX', 16)}${text('share')}</a>
               ${button('copy', 'copy', 'link')}
+            </div>
+          </div>
+          <div>
+            <h4 data-text="downloadTitle"></h4>
+            <div class="exports">
               ${button('png', 'png', 'download')}
               ${button('stl', 'stl', 'download')}
             </div>
-            <p data-text="exportHelp"></p>
+            <p class="export-help" data-text="exportHelp"></p>
           </div>
           <p id="studio-status" aria-live="polite"></p>
         </div>
       </div>
     </section>
     <section class="roster" id="roster">
-      <div><p class="eyebrow" data-text="plaza"></p><h2 data-text="roster"></h2></div>
+      <div class="section-heading"><h2 data-text="roster"></h2><p id="roster-intro" data-text="rosterIntro" hidden></p></div>
       <div id="roster-entries"></div>
     </section>
   </main>
@@ -98,11 +124,16 @@ app.innerHTML = `
 
 const form = document.querySelector('#lookup')
 const handle = document.querySelector('#handle')
+const lookupSubmit = document.querySelector('#lookup-submit')
 const result = document.querySelector('#lookup-result')
 const partGrid = document.querySelector('#part-grid')
 const styleList = document.querySelector('#style-list')
 const paletteNode = document.querySelector('#palettes')
 const studioStatus = document.querySelector('#studio-status')
+const joinLabel = document.querySelector('[data-action="join"] span')
+const joinNote = document.querySelector('#join-note')
+const locateButton = document.querySelector('[data-action="locate"]')
+const rosterNode = document.querySelector('#roster-entries')
 const languageField = document.querySelector('#language')
 const shareLink = document.querySelector('#share-x')
 const featureLabel = document.querySelector('#featured-label')
@@ -117,6 +148,7 @@ let figure = shared?.figure || { ...initial }
 let activePart = 'hair'
 let temporary
 let featuredLogin
+let spotlightReturn
 let publicEntries = []
 let rosterStatus = 'rosterLoading'
 let lookupState
@@ -129,6 +161,13 @@ function renderResult() {
   result.replaceChildren()
   document.querySelector('.studio-jump').hidden = Boolean(contribution)
   result.classList.toggle('has-contribution', Boolean(contribution))
+  const busy = lookupState?.[0] === 'looking'
+  form.setAttribute('aria-busy', String(busy))
+  lookupSubmit.disabled = busy
+  lookupSubmit.textContent = busy ? strings.searching : strings.find
+  const invalid = lookupState?.[0] === 'badLogin'
+  handle.setAttribute('aria-invalid', String(invalid))
+  result.classList.toggle('has-error', invalid)
   if (!contribution) {
     if (lookupState) {
       const [key, arg] = lookupState
@@ -137,25 +176,35 @@ function renderResult() {
     return
   }
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(contribution.date))
-  const label = Object.assign(document.createElement('p'), { textContent: `${strings.first} · ${strings[contribution.kind]} · ${date}` })
+  const ref = contribution.kind === 'commit' ? contribution.ref.slice(0, 7) : `#${contribution.ref}`
+  const identity = Object.assign(document.createElement('p'), {
+    className: 'result-identity',
+    textContent: `${strings.first} · @${contribution.login}`
+  })
+  const meta = Object.assign(document.createElement('p'), { className: 'result-meta' })
+  const time = Object.assign(document.createElement('time'), { dateTime: contribution.date, textContent: date })
+  meta.append(`${strings[contribution.kind]} ${ref} · `, time)
   const link = Object.assign(document.createElement('a'), {
+    className: 'result-link',
     href: contributionUrl(repository, contribution),
     textContent: contribution.title,
     target: '_blank',
     rel: 'noopener noreferrer'
   })
-  const next = Object.assign(document.createElement('a'), { className: 'next-step', href: '#studio', textContent: strings.start })
-  result.append(label, link, next)
+  const next = Object.assign(document.createElement('a'), { className: 'soft next-step', href: '#studio', textContent: strings.start })
+  result.append(identity, meta, link, next)
+}
+
+function renderJoin() {
+  const added = contribution && temporary?.login === contribution.login
+  joinLabel.textContent = strings[added ? 'updateFigure' : contribution ? 'join' : 'lookupButton']
+  joinNote.textContent = strings[added ? 'joined' : contribution ? 'visitNote' : 'joinHint']
+  locateButton.hidden = !added
 }
 
 function status(key) {
   studioState = key
   studioStatus.textContent = key ? strings[key] : ''
-  if (key === 'joined') {
-    const button = Object.assign(document.createElement('button'), { textContent: strings.seeFigure, className: 'see-figure' })
-    button.addEventListener('click', () => focusFigure(temporary?.login))
-    studioStatus.append(' ', button)
-  }
 }
 
 function figureLink() {
@@ -173,8 +222,8 @@ async function findContribution(login) {
   contribution = null
   lookupState = login ? ['looking'] : ['badLogin']
   renderResult()
+  renderJoin()
   syncShare()
-  form.querySelector('button').disabled = Boolean(login)
   if (!login) return
   try {
     const index = await snapshot
@@ -184,11 +233,11 @@ async function findContribution(login) {
     lookupState = found ? null : ['noContribution', login]
   } catch (error) {
     if (request.signal.aborted) return
-    lookupState = [[ 'notfound', 'limit' ].includes(error.message) ? error.message : 'github']
+    lookupState = [['notfound', 'limit'].includes(error.message) ? error.message : 'github']
   } finally {
     if (!request.signal.aborted) {
-      form.querySelector('button').disabled = false
       renderResult()
+      renderJoin()
       syncShare()
     }
   }
@@ -197,6 +246,12 @@ async function findContribution(login) {
 form.addEventListener('submit', event => {
   event.preventDefault()
   findContribution(normalizeLogin(handle.value))
+})
+handle.addEventListener('input', () => {
+  if (lookupState?.[0] === 'badLogin') {
+    lookupState = undefined
+    renderResult()
+  }
 })
 
 try {
@@ -212,10 +267,20 @@ try {
 }
 
 function paintEditor() {
-  partGrid.innerHTML = parts.map(part => `<button data-part="${part}" class="part" aria-pressed="${part === activePart}">${icon(part, 21)} <span>${strings.partLabels[part]}</span></button>`).join('')
+  partGrid.innerHTML = parts.map(part => `
+    <button data-part="${part}" class="part" aria-pressed="${part === activePart}">
+      ${icon(part, 20)}
+      <span><strong>${strings.partLabels[part]}</strong><small>${strings.styles[part][figure[part]]}</small></span>
+    </button>`).join('')
   document.querySelector('#style-heading').textContent = strings.stylesHeading(strings.partLabels[activePart])
   styleList.innerHTML = strings.styles[activePart].map((name, index) => `<button class="chip" data-style="${index}" aria-pressed="${figure[activePart] === index}">${name}</button>`).join('')
-  paletteNode.innerHTML = Object.entries(palettes).map(([key, options]) => `<div class="palette"><h4 id="palette-${key}">${strings.paletteLabels[key]}</h4><div role="group" aria-labelledby="palette-${key}">${options.map((color, index) => `<button class="swatch" data-palette="${key}" data-color="${index}" style="--swatch:${color}" title="${strings.colors[key][index]}" aria-label="${strings.colors[key][index]}" aria-pressed="${figure[key] === index}"></button>`).join('')}</div></div>`).join('')
+  paletteNode.innerHTML = Object.entries(palettes).map(([key, options]) => `
+    <div class="palette">
+      <div class="palette-heading"><h4 id="palette-${key}">${strings.paletteLabels[key]}</h4><span>${strings.colors[key][figure[key]]}</span></div>
+      <div class="swatches" role="group" aria-labelledby="palette-${key}">
+        ${options.map((color, index) => `<button class="swatch" data-palette="${key}" data-color="${index}" style="--swatch:${color}" title="${strings.colors[key][index]}" aria-label="${strings.colors[key][index]}" aria-pressed="${figure[key] === index}"></button>`).join('')}
+      </div>
+    </div>`).join('')
 }
 
 function setFigure(next) {
@@ -229,9 +294,10 @@ function rosterEntries() {
   return [...(temporary ? [temporary] : []), ...publicEntries.filter(entry => entry.login.toLowerCase() !== temporary?.login.toLowerCase())]
 }
 
-function focusFigure(login, move = true) {
+function focusFigure(login, returnFocus) {
   const entries = rosterEntries()
   const focused = login ? entries.find(entry => entry.login.toLowerCase() === login.toLowerCase()) : null
+  if (featuredLogin !== focused?.login) spotlightReturn = undefined
   featuredLogin = focused?.login
   featureLabel.hidden = !focused
   if (focused) {
@@ -240,30 +306,43 @@ function focusFigure(login, move = true) {
   }
   refreshRoster()
   updatePlaza(entries, featuredLogin)
-  if (move && focused) {
+  if (returnFocus && focused) {
+    spotlightReturn = returnFocus
     document.querySelector('#hero-scene').scrollIntoView({ block: 'center' })
     clearFeature.focus({ preventScroll: true })
   }
 }
 
 clearFeature.addEventListener('click', () => {
-  focusFigure(null, false)
-  document.querySelector('.studio-jump:not([hidden]), .next-step')?.focus({ preventScroll: true })
+  const restoreFocus = spotlightReturn
+  focusFigure(null)
+  const returnTarget = restoreFocus?.() || document.querySelector('.studio-jump:not([hidden]), .next-step')
+  returnTarget?.focus()
 })
 
 function refreshRoster() {
-  const section = document.querySelector('#roster-entries')
-  section.replaceChildren()
+  const entries = rosterEntries()
+  rosterNode.replaceChildren()
+  document.querySelector('#roster-intro').hidden = !entries.length
   const notice = rosterStatus || (!publicEntries.length ? 'emptyRoster' : '')
-  if (notice) section.append(Object.assign(document.createElement('p'), { textContent: strings[notice] }))
-  for (const entry of rosterEntries()) {
-    const item = Object.assign(document.createElement('button'), {
-      type: 'button',
-      textContent: `@${entry.login}${entry === temporary ? ` · ${strings.thisVisit}` : ''}`
-    })
+  if (notice) {
+    const panel = Object.assign(document.createElement('div'), { className: 'roster-notice' })
+    panel.append(Object.assign(document.createElement('p'), { textContent: strings[notice] }))
+    if (notice === 'emptyRoster' && !temporary) {
+      panel.append(Object.assign(document.createElement('a'), { className: 'text-link', href: '#studio', textContent: strings.studioNav }))
+    }
+    rosterNode.append(panel)
+  }
+  for (const entry of entries) {
+    const item = Object.assign(document.createElement('button'), { type: 'button', className: 'roster-figure' })
+    item.dataset.login = entry.login
     item.setAttribute('aria-pressed', String(entry.login === featuredLogin))
-    item.addEventListener('click', () => focusFigure(entry.login))
-    section.append(item)
+    item.append(
+      Object.assign(document.createElement('strong'), { textContent: `@${entry.login}` }),
+      Object.assign(document.createElement('span'), { textContent: strings[entry === temporary ? 'thisVisit' : 'published'] })
+    )
+    item.addEventListener('click', () => focusFigure(entry.login, () => rosterNode.querySelector(`[data-login="${CSS.escape(entry.login)}"]`)))
+    rosterNode.append(item)
   }
   document.querySelector('#demo-count').textContent = strings.demoCount(guestCount)
   document.querySelector('#claim-count').textContent = rosterStatus ? '' : strings.claims(publicEntries.length)
@@ -282,6 +361,7 @@ function applyLanguage(next) {
   document.querySelectorAll('[data-placeholder]').forEach(node => { node.placeholder = strings[node.dataset.placeholder] })
   paintEditor()
   renderResult()
+  renderJoin()
   refreshRoster()
   status(studioState)
   syncShare()
@@ -320,15 +400,15 @@ document.querySelector('#studio').addEventListener('click', async event => {
   if (part) {
     activePart = part
     paintEditor()
-    partGrid.querySelector(`[data-part="${part}"]`).focus()
+    partGrid.querySelector(`[data-part="${part}"]`).focus({ preventScroll: true })
   }
   if (style !== undefined) {
     setFigure({ ...figure, [activePart]: Number(style) })
-    styleList.querySelector(`[data-style="${style}"]`).focus()
+    styleList.querySelector(`[data-style="${style}"]`).focus({ preventScroll: true })
   }
   if (palette) {
     setFigure({ ...figure, [palette]: Number(color) })
-    paletteNode.querySelector(`[data-palette="${palette}"][data-color="${color}"]`).focus()
+    paletteNode.querySelector(`[data-palette="${palette}"][data-color="${color}"]`).focus({ preventScroll: true })
   }
   if (action === 'left') preview?.rotate(-Math.PI / 6)
   if (action === 'right') preview?.rotate(Math.PI / 6)
@@ -339,14 +419,18 @@ document.querySelector('#studio').addEventListener('click', async event => {
   }
   if (action === 'join') {
     if (!contribution) {
-      status('lookupToJoin')
+      if (lookupState?.[0] !== 'looking') {
+        lookupState = ['lookupToJoin']
+        renderResult()
+      }
       handle.focus()
       return
     }
     temporary = { login: contribution.login, figure: { ...figure } }
-    focusFigure(contribution.login, false)
-    status('joined')
+    focusFigure(contribution.login)
+    renderJoin()
   }
+  if (action === 'locate') focusFigure(temporary?.login, () => locateButton)
   if (action === 'copy') {
     const url = figureLink().toString()
     try {
@@ -359,11 +443,11 @@ document.querySelector('#studio').addEventListener('click', async event => {
   if (action === 'png' || action === 'stl') {
     const name = `dify-${contribution?.login || 'figure'}${action === 'stl' ? '-80mm' : ''}.${action}`
     clicked.disabled = true
-    if (action === 'stl') status('exporting')
+    status(action === 'stl' ? 'exporting' : 'savingPng')
     try {
       const file = action === 'stl' ? await downloadSTL(figure) : await preview.png()
       saveFile(file, name)
-      if (action === 'stl') status('exported')
+      status(action === 'stl' ? 'exported' : 'savedPng')
     } catch {
       status('exportError')
     } finally {
@@ -387,7 +471,7 @@ async function loadRoster() {
     const entries = await response.json()
     publicEntries = entries.map(({ login, figure }) => ({ login, figure: normalizeFigure(figure) }))
     rosterStatus = ''
-    focusFigure(featuredLogin, false)
+    focusFigure(featuredLogin)
   } catch {
     rosterStatus = 'rosterUnavailable'
     refreshRoster()

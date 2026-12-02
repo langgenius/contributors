@@ -1,8 +1,8 @@
-export const partLabels = { hair: 'Hair', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', ears: 'Ears', body: 'Body', arms: 'Arms', shoes: 'Feet', extras: 'Accessories' }
+export const partLabels = { hair: 'Hair', eyes: 'Eyes', nose: 'Nose', mouth: 'Mouth', ears: 'Ears', body: 'Body', arms: 'Arms', shoes: 'Shoes', extras: 'Accessories' }
 
 export const styles = {
   hair: ['Side part', 'Curls', 'Quiff', 'Bob', 'Top knot'],
-  eyes: ['Bean', 'Round', 'Easygoing', 'Smiling', 'Raised brow'],
+  eyes: ['Bean', 'Round', 'Half-closed', 'Smiling', 'Raised brow'],
   nose: ['Button', 'Rounded', 'Long', 'Low bridge', 'Pointed'],
   mouth: ['Grin', 'Big smile', 'Surprised', 'Smirk', 'Laugh'],
   ears: ['Classic', 'Round', 'Tall', 'Wide', 'Studs'],
@@ -12,7 +12,7 @@ export const styles = {
   extras: ['None', 'Glasses', 'Headband', 'Bow', 'Headphones', 'Satchel']
 }
 
-export const paletteLabels = { skin: 'Skin', dye: 'Hair color', outfit: 'Outfit' }
+export const paletteLabels = { skin: 'Skin', dye: 'Hair color', outfit: 'Outfit color' }
 export const colors = {
   skin: ['Ivory', 'Peach', 'Tan', 'Copper', 'Umber', 'Rose'],
   dye: ['Ink', 'Chestnut', 'Auburn', 'Lilac', 'Midnight', 'Ginger'],

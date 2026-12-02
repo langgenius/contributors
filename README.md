@@ -1,12 +1,12 @@
 # Dify Contributor Plaza
 
-Find your first contribution to [Dify](https://github.com/langgenius/dify), give it a face, and take your place in the plaza.
+Look up your first public contribution, then make a 3D figure to mark it. [Dify on GitHub](https://github.com/langgenius/dify).
 
 ![The Dify Contributor Plaza with the GitHub lookup and a crowd of colorful 3D figures](docs/design/images/plaza.webp)
 
 ## Make a figure
 
-Enter a GitHub username to see the earliest indexed public issue, pull request, or authored commit on Dify’s default branch. The result links to the original GitHub record. The idea comes from [OpenDAL’s contributor pages](https://opendal.apache.org/community/contributors/laipz8200/).
+Enter a GitHub username to see their earliest public issue, pull request, or default-branch commit in Dify. The result links to the original GitHub record. The idea comes from [OpenDAL’s contributor pages](https://opendal.apache.org/community/contributors/laipz8200/).
 
 Mix five styles in each of nine categories, plus skin, hair, and outfit colors. Take the figure for a spin, join the current visit’s crowd, or share a link that opens with the same parts and colors. The studio is available in English, Simplified Chinese, and Japanese.
 
@@ -17,7 +17,7 @@ The X composer accepts the figure link. To attach an image to the post, download
 <details>
 <summary>See the Japanese mobile layout</summary>
 
-<img src="docs/design/images/mobile.webp" width="390" alt="The Japanese mobile page with the GitHub lookup above the 3D crowd">
+<img src="docs/design/images/mobile.webp" width="365" alt="The Japanese mobile page with the GitHub lookup above the 3D crowd"> <img src="docs/design/images/mobile-studio.webp" width="365" alt="The Japanese mobile studio with the 3D preview visible above the part controls">
 
 </details>
 
@@ -50,7 +50,7 @@ The plaza includes 126 sample figures. Published claims come from D1. Joining fr
 
 ## Design and assets
 
-The complete design history is in [`docs/design/`](docs/design/).
+The design history includes the [interface and copy refinement](docs/design/ui-refinement.md).
 
 | Version | Specification |
 | --- | --- |

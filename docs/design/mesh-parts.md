@@ -5,7 +5,7 @@ Use the approved Meshy T2 Smart Topology model with 1,000 target faces, GLB outp
 | Part | Ordered styles |
 | --- | --- |
 | Hair | Side part, curls, quiff, bob, top knot |
-| Eyes | Bean, round, easygoing, smiling, raised brow |
+| Eyes | Bean, round, half-closed, smiling, raised brow |
 | Nose | Button, rounded, long, low bridge, pointed |
 | Mouth | Grin, big smile, surprised, smirk, laugh |
 | Ears | Classic, round, tall, wide, studs |
