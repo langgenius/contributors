@@ -1,6 +1,5 @@
-import { createPlaza } from './plaza.js'
-import { counts, initial, palettes, partColor, parts, randomFigure } from './figurine.js'
-import { createStudio } from './studio.js'
+import { partColor } from './figure-colors.js'
+import { counts, initial, palettes, parts, randomFigure } from './selection.js'
 import { icon } from './icons.js'
 import { contributionIndex, contributionUrl, contributorNumber, lookup, normalizeLogin } from './github.js'
 import { messages } from './locale.js'
@@ -51,36 +50,30 @@ app.innerHTML = `
       <div class="intro">
         <${heroTitle} class="hero-title"><span data-text="heroLine1"></span> <em data-text="heroLine2"></em></${heroTitle}>
         <p class="hero-intro" data-text="intro"></p>
+        <section class="lookup-section" aria-labelledby="lookup-heading">
+          <div class="lookup-context">${icon('github', 20)}<h2 id="lookup-heading" data-text="first"></h2></div>
+          <div class="lookup-body">
+            <form id="lookup" novalidate>
+              <label class="sr-only" for="handle" data-text="username"></label>
+              <div class="lookup-controls">
+                <div class="handle-field">
+                  <span aria-hidden="true">@</span>
+                  <input id="handle" data-placeholder="placeholder" aria-describedby="lookup-help" autocapitalize="none" spellcheck="false" autocomplete="off" enterkeyhint="search" required>
+                </div>
+                <button class="primary" type="submit" id="lookup-submit" data-text="find"></button>
+              </div>
+              <p class="lookup-help" id="lookup-help"><a href="https://github.com/${repository}">${repository}</a> · ${text('lookupHelp')}</p>
+            </form>
+            <div id="lookup-result" aria-live="polite" aria-atomic="true"></div>
+            <a class="text-link lookup-support" href="https://discord.gg/8Tpq4AcN9c" data-text="lookupSupport" hidden></a>
+          </div>
+        </section>
         <div class="hero-links">
           <a class="primary studio-jump" href="#studio">${text('tryStudio')}${icon('right', 18)}</a>
-          <a class="soft" href="#plaza">${text('explorePlaza')}</a>
+          <a class="text-link" href="#plaza">${text('explorePlaza')}</a>
         </div>
       </div>
-      <div class="hero-art"><img src="${base}brand/studio-hero.webp" alt="" fetchpriority="high" width="1120" height="900"></div>
-    </section>
-    <section class="lookup-section" aria-labelledby="lookup-heading">
-      <div class="lookup-context">
-        <div class="lookup-icon">${icon('github', 22)}</div>
-        <div>
-          <h2 id="lookup-heading" data-text="first"></h2>
-          <p data-text="lookupIntro"></p>
-        </div>
-      </div>
-      <div class="lookup-body">
-        <form id="lookup" novalidate>
-          <label class="sr-only" for="handle" data-text="username"></label>
-          <div class="lookup-controls">
-            <div class="handle-field">
-              <span aria-hidden="true">@</span>
-              <input id="handle" data-placeholder="placeholder" aria-describedby="lookup-help" autocapitalize="none" spellcheck="false" autocomplete="off" enterkeyhint="search" required>
-            </div>
-            <button class="primary" type="submit" id="lookup-submit" data-text="find"></button>
-          </div>
-          <p class="lookup-help" id="lookup-help"><a href="https://github.com/${repository}">${repository}</a> · ${text('lookupHelp')}</p>
-        </form>
-        <div id="lookup-result" aria-live="polite" aria-atomic="true"></div>
-        <a class="text-link lookup-support" href="https://discord.gg/8Tpq4AcN9c" data-text="lookupSupport" hidden></a>
-      </div>
+      <div class="hero-art"><img src="${base}brand/studio-hero.webp" srcset="${base}brand/studio-hero-640.webp 640w, ${base}brand/studio-hero.webp 1120w" sizes="(max-width: 780px) calc(100vw - 32px), (max-width: 1392px) 48vw, 640px" alt="" fetchpriority="high" width="1120" height="900"></div>
     </section>
     <section class="studio${shared ? ' shared-view' : ''}" id="studio" data-label="studioTitle" tabindex="-1">
       <div class="section-heading"><h2 data-text="studioTitle"></h2></div>
@@ -128,7 +121,7 @@ app.innerHTML = `
             <div class="style-box" id="style-box">
               <h4 id="style-heading"></h4>
               <div class="style-list" id="style-list" role="group" aria-labelledby="style-heading"
-                style="--part-previews:url('${previewsSource}');--preview-grid:${previewColumns * 100}% ${parts.length * 100}%"></div>
+                style="--preview-grid:${previewColumns * 100}% ${parts.length * 100}%"></div>
             </div>
             <div id="palettes" class="palettes"></div>
           </div>
@@ -166,6 +159,8 @@ app.innerHTML = `
         </div>
         <section class="roster" id="roster" aria-labelledby="roster-heading" tabindex="-1">
           <h3 id="roster-heading" data-text="roster"></h3><p id="roster-intro" data-text="rosterIntro" hidden></p>
+          <div class="roster-filter" hidden>${icon('search', 17)}<input id="roster-filter" type="search" data-label="rosterSearch" data-placeholder="rosterSearch" aria-controls="roster-entries" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+          <p id="roster-no-match" class="roster-notice" role="status" data-text="rosterNoMatch" hidden></p>
           <div id="roster-entries"></div>
         </section>
       </div>
@@ -221,6 +216,8 @@ const joinLabel = document.querySelector('[data-action="join"] span')
 const joinNote = document.querySelector('#join-note')
 const locateButton = document.querySelector('[data-action="locate"]')
 const rosterNode = document.querySelector('#roster-entries')
+const rosterFilter = document.querySelector('#roster-filter')
+const rosterNoMatch = document.querySelector('#roster-no-match')
 const languageField = document.querySelector('#language')
 const shareDialog = document.querySelector('#share-dialog')
 const openShare = createShareDialog(shareDialog, language => trackLaunch('xIntent', language))
@@ -252,7 +249,13 @@ let studioState
 let generation
 let snapshot
 let preview
-let updatePlaza
+let studioJob
+let previewParts
+let plazaJob
+let plazaVersion = 0
+let plazaParts
+let plazaVisible = false
+let plazaUnavailable = false
 let publication
 
 function contributionMetadata(record) {
@@ -370,6 +373,7 @@ function shareToX() {
   const published = !viewingShare && publishedUrl()
   const record = viewingShare ? sharedContribution : contribution
   const login = published ? publication.login : viewingShare ? shared.login : record?.login
+  const selection = figure
   const caption = viewingShare ? strings.shareFigureText(login) : strings.shareText(login)
   const details = pngDetails(record)
   const savedImage = published ? publication.image : null
@@ -378,8 +382,7 @@ function shareToX() {
     name: `dify-${login || 'figure'}.jpg`,
     async image() {
       if (savedImage) return savedImage
-      await assetsReady
-      return preview.png({ ...details, social: true })
+      return exportImage(selection, { ...details, social: true })
     }
   })
 }
@@ -387,6 +390,7 @@ function shareToX() {
 async function publishFigure() {
   const selection = draftLink()
   const selected = figureKey(selection)
+  const model = figure
   const session = new URL('api/github/session', absoluteBase)
   const { available, member } = await (await fetch(session, { signal: AbortSignal.timeout(10000) })).json()
   if (!available) return status('publishingUnavailable')
@@ -400,9 +404,9 @@ async function publishFigure() {
   if (!index?.complete) return status('indexUnavailable')
   const record = await lookup(member.login, repository, { index })
   if (!record) return status('publishIneligible')
-  await assetsReady
   if (selected !== figureKey()) return status('publishChanged')
-  const image = await preview.png({ ...pngDetails({ ...record, number: contributorNumber(index, record.login) }), social: true })
+  const image = await exportImage(model, { ...pngDetails({ ...record, number: contributorNumber(index, record.login) }), social: true })
+  if (selected !== figureKey()) return status('publishChanged')
   const target = new URL('api/profiles', absoluteBase)
   target.searchParams.set('draft', selection.hash)
   const result = await fetch(target, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: image, signal: AbortSignal.timeout(20000) })
@@ -478,16 +482,86 @@ handle.addEventListener('input', () => {
   }
 })
 
-try {
-  updatePlaza = createPlaza(scene)
-} catch {
-  updatePlaza = undefined
+function modelParts(selection) {
+  return import('./meshy.js').then(({ loadParts }) => loadParts(absoluteBase, selection)).catch(() => 0)
 }
-try {
-  preview = createStudio(document.querySelector('#preview'), logoSource)
-} catch {
-  document.querySelector('.preview-failure').hidden = false
-  document.querySelector('[data-action="png"]').disabled = true
+
+function partSignature(selection) {
+  return parts.map(part => selection[part]).join(',')
+}
+
+function openStudio() {
+  studioJob ??= import('./studio.js').then(({ createStudio }) => {
+    preview = createStudio(document.querySelector('#preview'), logoSource)
+    preview.setFigure(figure)
+    return preview
+  }).catch(() => {
+    document.querySelector('.preview-failure').hidden = false
+    document.querySelector('[data-action="png"]').disabled = true
+    return null
+  })
+  return studioJob
+}
+
+async function renderPreview() {
+  const selection = figure
+  const initialized = Boolean(preview)
+  const renderer = await openStudio()
+  if (!renderer || figure !== selection) return
+  if (initialized) renderer.setFigure(selection)
+  const signature = partSignature(selection)
+  if (previewParts === signature) return
+  await modelParts(selection)
+  if (figure !== selection) return
+  previewParts = signature
+  renderer.setFigure(selection)
+}
+
+async function exportImage(selection, options) {
+  const renderer = await openStudio()
+  if (!renderer) throw new Error('Studio preview unavailable')
+  await modelParts(selection)
+  renderer.setFigure(selection)
+  try {
+    return renderer.png(options)
+  } finally {
+    if (figure !== selection) renderer.setFigure(figure)
+  }
+}
+
+async function renderPlaza(entries = rosterEntries(), focused = featuredLogin) {
+  const version = ++plazaVersion
+  if (!entries.length) {
+    const stage = await plazaJob
+    if (version === plazaVersion) stage?.update(entries, focused)
+    return
+  }
+  plazaJob ??= import('./plaza.js').then(({ createPlaza, visiblePlazaEntries }) => ({
+    update: createPlaza(scene), visiblePlazaEntries
+  })).catch(() => {
+    plazaUnavailable = true
+    refreshRoster()
+    return null
+  })
+  const stage = await plazaJob
+  if (!stage || version !== plazaVersion) return
+  stage.update(entries, focused)
+  const models = stage.visiblePlazaEntries(entries, focused).map(entry => entry.figure)
+  const signature = [...new Set(models.map(partSignature))].sort().join(';')
+  if (plazaParts === signature) return
+  await modelParts(models)
+  if (version !== plazaVersion) return
+  plazaParts = signature
+  stage.update(entries, focused)
+}
+
+function onVisible(node, show, threshold = 0.15) {
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.intersectionRatio >= threshold)) return
+    observer.disconnect()
+    show()
+  }, { threshold })
+  observer.observe(node)
 }
 
 function paintEditor() {
@@ -576,9 +650,9 @@ pickerTabs.addEventListener('keydown', event => {
   selectGroup(groups[target])
 })
 
-function setFigure(next) {
+function setFigure(next, activate = false) {
   figure = next
-  preview?.setFigure(figure)
+  if (studioJob || activate) void renderPreview()
   syncEditorSelection()
   syncShare()
 }
@@ -601,7 +675,7 @@ function focusFigure(login, returnFocus, reveal = false) {
     if (focused.url) featuredPublic.href = focused.url
   }
   refreshRoster(entries)
-  updatePlaza?.(entries, featuredLogin)
+  if (plazaVisible || plazaJob || (focused && returnFocus)) void renderPlaza(entries, featuredLogin)
   if (returnFocus && focused) {
     spotlightReturn = returnFocus
     if (reveal || window.matchMedia('(max-width: 780px)').matches) {
@@ -620,9 +694,23 @@ clearFeature.addEventListener('click', () => {
   returnTarget.focus()
 })
 
+function filterRoster() {
+  const query = rosterFilter.value.trim().replace(/^@/, '').toLowerCase()
+  let matched = false
+  for (const item of rosterNode.querySelectorAll('[data-login]')) {
+    item.hidden = !item.dataset.login.toLowerCase().includes(query)
+    matched ||= !item.hidden
+  }
+  rosterNoMatch.hidden = !query || matched
+}
+
+rosterFilter.addEventListener('input', filterRoster)
+
 function refreshRoster(entries = rosterEntries()) {
   rosterNode.replaceChildren()
   document.querySelector('#roster-intro').hidden = !entries.length
+  rosterFilter.parentElement.hidden = entries.length < 6
+  if (rosterFilter.parentElement.hidden) rosterFilter.value = ''
   const notice = rosterStatus || (!publicEntries.length ? 'emptyRoster' : '')
   if (notice) {
     rosterNode.append(Object.assign(document.createElement('p'), { className: 'roster-notice', textContent: strings[notice] }))
@@ -636,9 +724,10 @@ function refreshRoster(entries = rosterEntries()) {
     item.addEventListener('click', () => focusFigure(entry.login, () => rosterNode.querySelector(`[data-login="${CSS.escape(entry.login)}"]`)))
     rosterNode.append(item)
   }
+  filterRoster()
   sceneDescription.hidden = !entries.length
   sceneStatus.hidden = Boolean(entries.length)
-  sceneFailure.hidden = !entries.length || Boolean(updatePlaza)
+  sceneFailure.hidden = !entries.length || !plazaUnavailable
   sceneStatus.textContent = notice ? strings[notice] : ''
   claimCaption.hidden = !publicEntries.length
   claimCount.textContent = publicEntries.length ? strings.claims(publicEntries.length) : ''
@@ -784,16 +873,19 @@ studio.addEventListener('click', async event => {
     partGrid.querySelector(`[data-part="${part}"]`).focus({ preventScroll: true })
   }
   if (style !== undefined) {
-    setFigure({ ...figure, [activeParts[activeGroup]]: Number(style) })
+    setFigure({ ...figure, [activeParts[activeGroup]]: Number(style) }, true)
   }
   if (palette) {
-    setFigure({ ...figure, [palette]: Number(color) })
+    setFigure({ ...figure, [palette]: Number(color) }, true)
   }
-  if (action === 'left') preview?.rotate(-Math.PI / 6)
-  if (action === 'right') preview?.rotate(Math.PI / 6)
-  if (action === 'shuffle') setFigure(randomFigure())
+  if (action === 'left' || action === 'right') {
+    if (!studioJob) void renderPreview()
+    const renderer = await openStudio()
+    renderer?.rotate((action === 'left' ? -1 : 1) * Math.PI / 6)
+  }
+  if (action === 'shuffle') setFigure(randomFigure(), true)
   if (action === 'reset') {
-    setFigure({ ...initial })
+    setFigure({ ...initial }, true)
     preview?.reset()
   }
   if (action === 'join') {
@@ -842,7 +934,7 @@ studio.addEventListener('click', async event => {
     status(action === 'stl' ? 'exporting' : 'savingPng')
     try {
       const pngStatus = contributor?.number ? 'savedPng' : contributor ? 'savedPngIndex' : 'savedPngLookup'
-      const file = action === 'stl' ? await downloadSTL(figure) : await preview.png(pngDetails(contributor))
+      const file = action === 'stl' ? await downloadSTL(figure) : await exportImage(figure, pngDetails(contributor))
       saveFile(file, name)
       if (contributor) trackLaunch('completed', language)
       status(action === 'stl' ? 'exported' : pngStatus)
@@ -888,13 +980,12 @@ async function loadRoster() {
 }
 
 loadRoster()
-
-const assetsReady = import('./meshy.js').then(module => module.loadParts(base)).then(count => {
-  if (count) {
-    preview?.setFigure(figure)
-    updatePlaza?.(rosterEntries(), featuredLogin)
-  }
-}).catch(() => {})
+onVisible(document.querySelector('#preview'), renderPreview, 0.33)
+onVisible(styleList, () => styleList.style.setProperty('--part-previews', `url('${previewsSource}')`))
+onVisible(scene, () => {
+  plazaVisible = true
+  void renderPlaza()
+})
 
 if (viewingShare && pageUrl.searchParams.get('share') === 'x') {
   pageUrl.searchParams.delete('share')

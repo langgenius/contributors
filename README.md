@@ -19,7 +19,14 @@ Choose **Share on X** to preview the post and figure image. Send both through yo
 <details>
 <summary>See the mobile layouts</summary>
 
-<img src="docs/design/images/mobile.webp" width="365" alt="The mobile homepage with links to the Studio and Plaza above the figure illustration"> <img src="docs/design/images/mobile-studio.webp" width="365" alt="The mobile Figure Studio with the full preview and reachable picker tabs">
+<img src="docs/design/images/mobile.webp" width="365" alt="The mobile homepage with first-contribution lookup before the figure illustration"> <img src="docs/design/images/mobile-studio.webp" width="365" alt="The mobile Figure Studio with its preview, share controls, and picker tabs">
+
+</details>
+
+<details>
+<summary>See the Release archive</summary>
+
+![Release archive showing the version picker, Dify class photo, and searchable contributor roster](docs/design/images/release-exhibition.webp)
 
 </details>
 
@@ -56,7 +63,7 @@ The plaza shows figures published with permission from D1. Verified Dify contrib
 
 ## Design and assets
 
-Read the [Plaza visual redesign](docs/design/plaza-visual-redesign.md) for the current layout and the [character picker specification](docs/design/character-picker.md) for editing behavior.
+Read the [exhibition layouts, design tokens, and performance goals](docs/design/exhibition-system.md), the [Plaza visual redesign](docs/design/plaza-visual-redesign.md), and the [character picker specification](docs/design/character-picker.md).
 
 | Version | Specification |
 | --- | --- |
