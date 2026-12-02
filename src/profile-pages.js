@@ -38,8 +38,11 @@ function page(request, env, origin, language, profile) {
   const href = lang => profileUrl(env, origin, slug, lang).href
   const canonical = href(language)
   const source = contributionUrl(contribution.repository, contribution)
-  const image = new URL(revision ? `/figures/${slug}/${revision}.jpg` : '/brand/share-preview.jpg', origin).href
+  const imagePath = revision ? `/figures/${slug}/${revision}.jpg` : '/brand/share-preview.jpg'
+  const image = new URL(imagePath, revision ? canonical : origin).href
   const studio = makeShareUrl(origin, figure, login, language).href
+  const hub = new URL(request.url).origin === origin ? '' : origin
+  const draft = new URL(studio).hash
   const github = `https://github.com/${login}`
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(contribution.date))
   const ref = contribution.kind === 'commit' ? contribution.ref.slice(0, 7) : `#${contribution.ref}`
@@ -61,21 +64,21 @@ ${[...languages, 'x-default'].map(lang => `<link rel="alternate" hreflang="${lan
 <meta property="og:description" content="${html(description)}"><meta property="og:url" content="${html(canonical)}">
 <meta property="og:image" content="${html(image)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="${imageWidth}"><meta property="og:image:height" content="${imageHeight}"><meta property="og:image:alt" content="${html(title)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${html(title)}"><meta name="twitter:description" content="${html(description)}"><meta name="twitter:image" content="${html(image)}"><meta name="twitter:image:alt" content="${html(title)}">
-<link rel="icon" href="${origin}/brand/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="${origin}/brand/profile.css">
-<script type="module" src="${origin}/assets/profile-viewer.js" crossorigin></script>
+<link rel="icon" href="${hub}/brand/mark.svg" type="image/svg+xml"><link rel="stylesheet" href="${hub}/brand/profile.css">
+<script type="module" src="${hub}/assets/profile-viewer.js" crossorigin></script>
 <script type="application/ld+json">${structured}</script>
 </head>
 <body>
-<header><a href="${origin}/"><img src="${origin}/brand/dify.svg" alt="Dify" width="51"> ${strings.plaza}</a><nav aria-label="${strings.language}">${languages.map(lang => `<a lang="${lang}" href="${html(href(lang))}"${lang === language ? ' aria-current="page"' : ''}>${labels[lang]}</a>`).join(' ')}</nav></header>
+<header><a href="${hub}/"><img src="${hub}/brand/dify.svg" alt="Dify" width="51"> ${strings.plaza}</a><nav aria-label="${strings.language}">${languages.map(lang => `<a lang="${lang}" href="${html(href(lang))}"${lang === language ? ' aria-current="page"' : ''}>${labels[lang]}</a>`).join(' ')}</nav></header>
 <main>
 <div class="profile-info"><h1>${html(title)}</h1>
 ${contribution.number ? `<p class="number">${strings.contributor} #${new Intl.NumberFormat(language).format(contribution.number)}</p>` : ''}
 <section aria-labelledby="first"><h2 id="first">${strings.first}</h2>
 <p>${html(contribution.repository)} · ${strings[contribution.kind]} ${html(ref)} · <time datetime="${html(contribution.date)}">${html(date)}</time></p>
 <a href="${html(source)}">${html(contribution.title)}</a></section>
-<div class="actions"><a class="primary" href="${html(studio)}">${strings.studio}</a><a href="${html(github)}">${strings.github}</a></div></div>
-<figure><div class="figure-viewport" data-figure="${html(new URL(studio).hash)}">${revision ? `<img src="${html(image)}" alt="${html(title)}" width="${imageWidth}" height="${imageHeight}"><button type="button" hidden>${strings.view}</button>` : ''}</div>
-${revision ? `<figcaption><a href="${html(xIntent(title, canonical))}">${strings.share}</a> <a href="${html(image)}" download>${strings.image}</a></figcaption>` : ''}</figure>
+<div class="actions"><a class="primary" href="${html(`${hub}/${draft}`)}">${strings.studio}</a><a href="${html(github)}">${strings.github}</a></div></div>
+<figure><div class="figure-viewport" data-figure="${html(draft)}">${revision ? `<img src="${html(imagePath)}" alt="${html(title)}" width="${imageWidth}" height="${imageHeight}"><button type="button" hidden>${strings.view}</button>` : ''}</div>
+${revision ? `<figcaption><a href="${html(xIntent(title, canonical))}">${strings.share}</a> <a href="${html(imagePath)}" download>${strings.image}</a></figcaption>` : ''}</figure>
 </main>
 </body></html>`, 'text/html')
 }
@@ -102,7 +105,7 @@ export async function profilePage(request, env, url) {
   if (url.pathname === '/robots.txt') return response(request, `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${origin}/sitemap.xml\n`, 'text/plain')
   if (url.pathname === '/sitemap.xml' && !subdomain) return sitemap(request, env, url, origin)
   const image = url.pathname.match(/^\/figures\/([a-z0-9-]+)\/([a-f0-9-]{36})\.jpg$/)
-  if (image && !subdomain && validSlug(image[1])) return publicImage(request, env, image[1], image[2])
+  if (image && (!subdomain || subdomain === image[1]) && validSlug(image[1])) return publicImage(request, env, image[1], image[2])
   const slug = (subdomain && url.pathname === '/' ? subdomain : !subdomain && url.pathname.match(/^\/figures\/([a-z0-9-]+)\/?$/i)?.[1]) || ''
   if (!validSlug(slug.toLowerCase())) return missing()
   const profile = await publicProfile(env, url, slug.toLowerCase())
