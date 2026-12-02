@@ -1,0 +1,38 @@
+# Cloudflare Workers deployment
+
+The Three.js application and contribution snapshot ship as one Worker with static assets. The Worker handles the public-roster endpoint. D1 stores only curated public claims, keyed by GitHub login. A session figure remains in the browser. Sharing continues to encode the figure in the link.
+
+GitHub Actions validates pull requests without deployment credentials. The main branch and manual production runs build the full GitHub snapshot, apply D1 migrations, and deploy the Worker. The deployment waits for GitHub's production environment protections when they are configured.
+
+## Runtime contract
+
+- `GET /api/claims` returns a JSON array of `{ login, figure }` records.
+- The public endpoint accepts only read requests. A database error returns HTTP 503 and the UI reports that the roster is unavailable.
+- Static requests use the Cloudflare assets binding. No second roster file ships with the app.
+- A local D1 database uses the committed migration. The production database ID replaces the local placeholder in Wrangler configuration.
+
+## Acceptance
+
+- The Worker serves the built app and the roster endpoint in local Wrangler.
+- A curated D1 row appears in the plaza. A session join leaves the D1 roster unchanged.
+- A production dry run bundles the Worker and static assets.
+- The release checklist names the GitHub environment, Cloudflare account, D1 database, token scopes, and later domain attachment.
+
+## SRE handoff
+
+| Owner | Required for the first release |
+| --- | --- |
+| Cloudflare SRE | Choose the organization account and provision the Worker and D1 database named `dify-contributor-plaza`. Supply the D1 UUID to replace the local placeholder in `wrangler.jsonc`. The UUID is configuration, while the deployment token is a secret. |
+| Cloudflare SRE | Issue a CI token scoped to the target account with Workers script deployment and D1 write permissions. The workflow applies migrations directly, so it needs D1 write access. A token for updating an existing Worker can use Workers Editor. Creating the Worker for the first time requires a product-level Workers Admin. |
+| GitHub maintainer | Create the `production` environment. Set the `CLOUDFLARE_ACCOUNT_ID` variable and the `CLOUDFLARE_API_TOKEN` secret, then restrict production deployments to `main`. Use the team's usual reviewers if approvals are required. |
+| Cloudflare SRE | Confirm the account has a `workers.dev` subdomain for the first smoke test. After deployment, check the homepage and `GET /api/claims`, then confirm Workers Logs show no database errors. |
+
+GitHub's built-in token reads public `langgenius/dify` contribution data during indexing. The Worker has no GitHub OAuth secret, Meshy key, or Cloudflare API token at runtime.
+
+When the final hostname is known, SRE confirms an active Cloudflare zone and attaches it as a Worker Custom Domain. The identity changing the route needs Workers Routes Write for that zone. Cloudflare creates the DNS record and certificate. Smoke-test the hostname before changing any public links.
+
+## Curate the roster
+
+A maintainer can insert or update reviewed, public entries with D1 via the dashboard or a parameterized internal tool. The `figure` column stores the part and palette selection object used by the share link. The login is unique without regard to case. The app exposes only the login and figure. Nothing in the public UI writes to D1.
+
+The [Workers permissions reference](https://developers.cloudflare.com/workers/authorization/workers/), [D1 migration reference](https://developers.cloudflare.com/d1/reference/migrations/), and [GitHub environment documentation](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments) describe the release controls. See the [Cloudflare Custom Domains guide](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) for the later domain setup.

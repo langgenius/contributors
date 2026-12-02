@@ -118,6 +118,7 @@ let activePart = 'hair'
 let temporary
 let featuredLogin
 let publicEntries = []
+let rosterStatus = 'rosterLoading'
 let lookupState
 let studioState
 let generation
@@ -253,9 +254,8 @@ clearFeature.addEventListener('click', () => {
 function refreshRoster() {
   const section = document.querySelector('#roster-entries')
   section.replaceChildren()
-  if (!publicEntries.length) {
-    section.append(Object.assign(document.createElement('p'), { textContent: strings.emptyRoster }))
-  }
+  const notice = rosterStatus || (!publicEntries.length ? 'emptyRoster' : '')
+  if (notice) section.append(Object.assign(document.createElement('p'), { textContent: strings[notice] }))
   for (const entry of rosterEntries()) {
     const item = Object.assign(document.createElement('button'), {
       type: 'button',
@@ -266,7 +266,7 @@ function refreshRoster() {
     section.append(item)
   }
   document.querySelector('#demo-count').textContent = strings.demoCount(guestCount)
-  document.querySelector('#claim-count').textContent = strings.claims(publicEntries.length)
+  document.querySelector('#claim-count').textContent = rosterStatus ? '' : strings.claims(publicEntries.length)
 }
 
 function applyLanguage(next) {
@@ -380,22 +380,21 @@ if (shared?.login) {
 }
 if (shared) requestAnimationFrame(() => document.querySelector('#studio').scrollIntoView({ behavior: 'instant' }))
 
-fetch(`${base}data/claimed.json`).then(async response => {
-  if (!response.ok) return []
-  const list = await response.json()
-  if (!Array.isArray(list)) return []
-  const seen = new Set()
-  return list.filter(entry => {
-    if (!entry || typeof entry.login !== 'string' || normalizeLogin(entry.login) !== entry.login) return false
-    const key = entry.login.toLowerCase()
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  }).map(entry => ({ login: entry.login, figure: normalizeFigure(entry.figure) }))
-}).then(entries => {
-  publicEntries = entries
-  focusFigure(featuredLogin, false)
-}).catch(() => {})
+async function loadRoster() {
+  try {
+    const response = await fetch(new URL('api/claims', absoluteBase))
+    if (!response.ok) throw new Error('Public roster unavailable')
+    const entries = await response.json()
+    publicEntries = entries.map(({ login, figure }) => ({ login, figure: normalizeFigure(figure) }))
+    rosterStatus = ''
+    focusFigure(featuredLogin, false)
+  } catch {
+    rosterStatus = 'rosterUnavailable'
+    refreshRoster()
+  }
+}
+
+loadRoster()
 
 import('./meshy.js').then(module => module.loadParts(base)).then(count => {
   if (count) {

@@ -1,7 +1,8 @@
 node_modules/
 dist/
 public/data/contributions.json
-public/data/claimed.json
 .DS_Store
 
 .meshy-workbench/
+.wrangler/
+.dev.vars*

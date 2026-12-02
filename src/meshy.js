@@ -3,8 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { counts, pairedParts, setPartAsset } from './figurine.js'
 
-const filePattern = /^(hair|eyes|nose|mouth|ears|body|arms|shoes|extras)-[0-5]\.glb$/
-
 export function fitMesh(scene, rotation) {
   scene.rotation.set(...rotation)
   scene.updateMatrixWorld(true)
@@ -54,12 +52,12 @@ export async function loadParts(base, figure = null) {
   if (!Array.isArray(manifest)) return 0
   const loader = new GLTFLoader()
   let loaded = 0
-  const entries = manifest.slice(0, 45).filter(entry => entry && (!figure || figure[entry.part] === entry.index))
+  const entries = manifest.filter(entry => entry && (!figure || figure[entry.part] === entry.index))
   for (let i = 0; i < entries.length; i += 4) {
     await Promise.all(entries.slice(i, i + 4).map(async entry => {
       const { part, index, file } = entry
       const rotation = entry.rotation || [0, 0, 0]
-      if (!Object.hasOwn(counts, part) || !Number.isInteger(index) || index < 0 || index >= counts[part] || !filePattern.test(file) || file !== `${part}-${index}.glb`) return
+      if (!Object.hasOwn(counts, part) || !Number.isInteger(index) || index < 0 || index >= counts[part] || file !== `${part}-${index}.glb`) return
       if (!Array.isArray(rotation) || rotation.length !== 3 || rotation.some(angle => !Number.isFinite(angle))) return
       try {
         const response = await fetch(`${base}models/${file}`)

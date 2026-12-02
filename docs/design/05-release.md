@@ -6,7 +6,7 @@ Make the studio easy to discover from the opening screen. Polish the opening, pr
 
 ## Shipping
 
-Keep `langgenius/dify` in the Pages workflow. The production workflow builds the contribution snapshot and publishes the static output once GitHub Actions is selected as the Pages source. It should work at the default project path and a future custom domain. Keep every specification and illustration under `docs/design/`.
+Keep `langgenius/dify` in the GitHub Actions workflow. Production publishes the contribution snapshot with the Worker assets. The [deployment specification](workers-deployment.md) covers the D1 roster, GitHub environment, and later custom domain. Keep every specification and illustration under `docs/design/`.
 
 ## Verification
 

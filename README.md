@@ -34,13 +34,19 @@ npm run build
 
 Local development uses GitHub’s public endpoints if a static index is unavailable. To build the index locally, set `GITHUB_TOKEN` in the environment and run `npm run index`.
 
-## Deploy with GitHub Pages
+## Deploy to Cloudflare Workers
 
-1. In [repository Pages settings](https://github.com/langgenius/contributors/settings/pages), set **Build and deployment → Source** to **GitHub Actions**.
-2. Merge to `main` or run [Contributor Plaza](https://github.com/langgenius/contributors/actions/workflows/pages.yml) on `main`. The workflow uses GitHub Actions’ built-in token, snapshots public contributions from `langgenius/dify`, and publishes the static build. Scheduled refreshes use the same workflow.
-3. When the custom domain is ready, add it in Pages settings, set the DNS records GitHub specifies, and enable HTTPS. The build also works at the default project path.
+[GitHub Actions](.github/workflows/workers.yml) builds the site and contribution snapshot. Production runs apply D1 migrations and deploy the Worker with its static assets. See the [SRE handoff](docs/design/workers-deployment.md#sre-handoff) for the account, token, database, and domain setup.
 
-The preview uses 126 sample figures. An optional public roster can be curated in [`data/claimed.json`](data/claimed.json). Each entry contains a GitHub `login` and its `figure` selections. Joining from the app is session-only, and a shared link restores the figure from the URL. There is no database or public signup endpoint.
+To test the complete app locally, run:
+
+```sh
+npm run build
+npx wrangler d1 migrations apply dify-contributor-plaza --local
+npm run dev:worker
+```
+
+The plaza includes 126 sample figures. Published claims come from D1. Joining from the app is session-only, and a shared link restores the figure from the URL.
 
 ## Design and assets
 

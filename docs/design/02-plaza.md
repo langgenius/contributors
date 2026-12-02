@@ -10,7 +10,7 @@ Give the scene a saturated Dify blue background and a cool, receding horizon. Us
 
 ## Crowd rules
 
-Maintain three kinds of figure: the illustrative crowd, imported public claims, and one temporary figure from the current visit. Imported claims are explicitly provided by the project as a static roster. The illustration uses anonymous guests. A session figure is discarded when the page reloads unless the visitor opens its share link.
+Maintain three kinds of figure: the illustrative crowd, imported public claims, and one temporary figure from the current visit. Imported claims are explicitly published by the project through the D1 public roster. The illustration uses anonymous guests. A session figure is discarded when the page reloads unless the visitor opens its share link.
 
 ## Acceptance
 
