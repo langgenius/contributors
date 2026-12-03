@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { Box3, PerspectiveCamera, Vector3 } from 'three'
 import { framePlazaCamera } from '../src/plaza.js'
 
-function assertFiguresInFrame(camera, bounds, width, height) {
-  framePlazaCamera(camera, bounds, width, height)
+function assertFiguresInFrame(camera, bounds, width, height, topInset = 0) {
+  framePlazaCamera(camera, bounds, width, height, topInset)
   camera.updateMatrixWorld()
 
   bounds.forEach(({ min, max }, index) => {
@@ -13,8 +13,10 @@ function assertFiguresInFrame(camera, bounds, width, height) {
         for (const z of [min.z, max.z]) {
           const point = new Vector3(x, y, z).project(camera)
           const context = `figure ${index + 1} at ${width}×${height}`
+          const screenY = (1 - point.y) * height / 2
           assert.ok(Math.abs(point.x) < 0.95, `horizontal framing for ${context}`)
-          assert.ok(Math.abs(point.y) < 0.75, `vertical framing for ${context}`)
+          assert.ok(screenY >= Math.max(height * 0.14, topInset), `top padding for ${context}`)
+          assert.ok(screenY <= height * 0.86, `bottom padding for ${context}`)
           assert.ok(point.z >= -1 && point.z <= 1, `clipping planes for ${context}`)
         }
       }
@@ -33,6 +35,7 @@ test('the plaza frames every figure in a wide row when the panel is resized', ()
   assertFiguresInFrame(camera, bounds, 680, 558)
   assertFiguresInFrame(camera, bounds, 350, 428)
   assertFiguresInFrame(camera, bounds, 340, 310)
+  assertFiguresInFrame(camera, bounds, 340, 310, 120)
   assertFiguresInFrame(camera, bounds, 720, 470)
 })
 

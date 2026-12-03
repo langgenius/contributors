@@ -90,7 +90,7 @@ function batch(figures) {
   return group
 }
 
-export function framePlazaCamera(camera, figureBounds, width, height) {
+export function framePlazaCamera(camera, figureBounds, width, height, topInset = 0) {
   const count = figureBounds.length
   const narrow = width < 480
   camera.aspect = width / height
@@ -114,7 +114,9 @@ export function framePlazaCamera(camera, figureBounds, width, height) {
   const viewRotation = new T.Matrix4().makeRotationFromQuaternion(camera.quaternion.clone().invert())
   const halfFovSlope = Math.tan(T.MathUtils.degToRad(camera.fov / 2))
   const horizontalSlope = halfFovSlope * camera.aspect * 0.90
-  const verticalSlope = halfFovSlope * 0.70 // Leave room for the scene label and caption.
+  const bottomPadding = height * 0.15
+  const topPadding = Math.max(bottomPadding, topInset)
+  const verticalSlope = halfFovSlope * (1 - (topPadding + bottomPadding) / height)
   const viewBox = new T.Box3()
   let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity
   let nearestZ = -Infinity, farthestZ = Infinity
@@ -136,7 +138,7 @@ export function framePlazaCamera(camera, figureBounds, width, height) {
   )
   camera.position.set((left + right) / 2, (bottom + top) / 2, cameraZ).applyQuaternion(camera.quaternion)
   camera.far = Math.max(100, cameraZ - farthestZ + 1)
-  camera.updateProjectionMatrix()
+  camera.setViewOffset(width, height, 0, (bottomPadding - topPadding) / 2, width, height)
   return cameraZ - nearestZ
 }
 
@@ -165,9 +167,11 @@ export function createPlaza(node) {
   spotlight.scale.set(1.12, 1, 0.81)
   spotlight.visible = false
   scene.add(crowd, shadow, spotlight)
+  const featuredLabel = node.querySelector('.featured-label')
   let figureBounds = []
   function frame(width, height) {
-    const closestDepth = framePlazaCamera(camera, figureBounds, width, height)
+    const topInset = featuredLabel?.offsetHeight ? featuredLabel.offsetTop + featuredLabel.offsetHeight + 8 : 0
+    const closestDepth = framePlazaCamera(camera, figureBounds, width, height, topInset)
     const fogOffset = Math.max(0, closestDepth - 10)
     scene.fog.near = 18 + fogOffset
     scene.fog.far = 56 + fogOffset
