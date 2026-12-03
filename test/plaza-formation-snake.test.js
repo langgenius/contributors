@@ -33,17 +33,17 @@ test('pickFormationLetter always picks one of D, I, F, Y', () => {
   assert.deepEqual([...picked].sort(), [...FORMATION_LETTERS].sort())
 })
 
-test('italic human-wall letter fills from top-left, stacks second layer, and wraps overflow in outer rings', () => {
+test('italic human-wall letter fills from top-left and keeps stacking thicker with more contributors', () => {
   for (const letter of FORMATION_LETTERS) {
     const cap = letterWallCapacity(letter)
-    // Stay below FULL_WORD_THRESHOLD so single-letter mode + outer ring is verified.
-    const slots = buildFormationSlots(letter, FULL_WORD_THRESHOLD - 1)
-    assert.equal(slots.length, FULL_WORD_THRESHOLD - 1)
-    assert.equal(resolveFormationLabel(letter, FULL_WORD_THRESHOLD - 1), letter)
+    const count = FULL_WORD_THRESHOLD - 1
+    const slots = buildFormationSlots(letter, count)
+    assert.equal(slots.length, count)
+    assert.equal(resolveFormationLabel(letter, count), letter)
 
     // Base layer fills strictly top-left to bottom-right.
     const base = slots.slice(0, cap.base)
-    assert.ok(base.every(slot => slot.zone === 'letter-base' && slot.layer === 0 && slot.pose === 'base'))
+    assert.ok(base.every(slot => slot.zone === 'letter-base' && slot.layer === 0))
     for (let i = 1; i < base.length; i++) {
       const prev = base[i - 1]
       const curr = base[i]
@@ -58,19 +58,15 @@ test('italic human-wall letter fills from top-left, stacks second layer, and wra
       assert.ok(sameColTop.z < sameColBottom.z)
     }
 
-    // Second layer stacks vertically above the base layer.
-    const stack = slots.slice(cap.base, cap.total)
-    assert.equal(stack.length, cap.base)
-    assert.ok(stack.every(slot => slot.zone === 'letter-stack' && slot.layer === 1 && slot.y > 2))
-
-    // Overflow entries wrap around the letter in outer rings.
-    const rings = slots.slice(cap.total)
-    assert.ok(rings.length > 0)
-    assert.ok(rings.every(slot => slot.zone === 'ring' && slot.ring >= 1))
+    // Overflow stacks onto layer 1, layer 2, ... directly on the letter with no outer ring.
+    const upper = slots.slice(cap.base)
+    assert.ok(upper.length > 0)
+    assert.ok(upper.every(slot => slot.zone === 'letter-stack' && slot.layer >= 1 && slot.y > 2))
+    assert.ok(slots.some(slot => slot.layer >= 2))
   }
 })
 
-test('reaching FULL_WORD_THRESHOLD unlocks the full stacked DIFY banner with outer rings up to 126', () => {
+test('reaching FULL_WORD_THRESHOLD unlocks the full stacked DIFY monument up to 126 contributors', () => {
   assert.equal(FULL_WORD_THRESHOLD, 38)
   assert.equal(resolveFormationLabel('D', 38), 'DIFY')
   const cap = letterWallCapacity('DIFY')
@@ -80,9 +76,10 @@ test('reaching FULL_WORD_THRESHOLD unlocks the full stacked DIFY banner with out
   const fullCrowd = buildFormationSlots('D', 126)
   assert.equal(fullCrowd.length, 126)
   assert.ok(fullCrowd.every(slot => slot.fullWord === true))
-  assert.equal(fullCrowd.filter(slot => slot.zone === 'letter-base').length, 38)
-  assert.equal(fullCrowd.filter(slot => slot.zone === 'letter-stack').length, 38)
-  assert.equal(fullCrowd.filter(slot => slot.zone === 'ring').length, 50)
+  assert.equal(fullCrowd.filter(slot => slot.layer === 0).length, 38)
+  assert.equal(fullCrowd.filter(slot => slot.layer === 1).length, 38)
+  assert.equal(fullCrowd.filter(slot => slot.layer === 2).length, 38)
+  assert.equal(fullCrowd.filter(slot => slot.layer === 3).length, 12)
 })
 
 test('snake caps active arena figures and seats overflow outside the fence as cheering spectators', () => {

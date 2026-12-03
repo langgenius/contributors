@@ -112,8 +112,9 @@ function buildDynamicBatch(models) {
       }
       const instanceId = bucket.length
       const localMatrix = child.matrixWorld.clone()
-      bucket.push({ color: child.material.color.clone(), localMatrix })
-      actorParts[actorIndex].push({ geometry: child.geometry, instanceId, localMatrix })
+      const baseColor = child.material.color.clone()
+      bucket.push({ color: baseColor, localMatrix })
+      actorParts[actorIndex].push({ geometry: child.geometry, instanceId, localMatrix, baseColor })
     })
   })
 
@@ -136,7 +137,8 @@ function buildDynamicBatch(models) {
   const actorRefs = actorParts.map(parts => parts.map(part => ({
     instanced: meshes.get(part.geometry),
     instanceId: part.instanceId,
-    localMatrix: part.localMatrix
+    localMatrix: part.localMatrix,
+    baseColor: part.baseColor
   })))
 
   return { group, meshes: [...meshes.values()], material, actorRefs }
@@ -255,8 +257,10 @@ export function createPlaza(node, callbacks = {}) {
   const headArrow = new T.Mesh(arrowGeo, new T.MeshBasicMaterial({ color: 0xffe066, side: T.DoubleSide }))
   headArrow.visible = false
 
+  const focusedHero = new T.Group()
+  focusedHero.visible = false
   const arena = createArenaOverlay(SNAKE_GRID)
-  scene.add(arena.group, crowd, shadow, spotlight, spotlightBeam, beacon, headArrow)
+  scene.add(arena.group, crowd, shadow, spotlight, spotlightBeam, focusedHero, beacon, headArrow)
 
   let viewportWidth = 1
   let viewportHeight = 1
@@ -264,6 +268,9 @@ export function createPlaza(node, callbacks = {}) {
   let displayEntries = []
   let formationSlots = []
   let focusedIndex = -1
+  let focusDim = 0
+  let lastColorDim = -1
+  let lastColorFocus = -2
   let mode = 'formation' // 'formation' | 'scattering' | 'playing' | 'gameover' | 'returning'
   let transitionProgress = 0
   let transitionStarts = []
@@ -288,36 +295,41 @@ export function createPlaza(node, callbacks = {}) {
   const targetCamPos = new T.Vector3()
   const targetCamLook = new T.Vector3()
   const projectVec = new T.Vector3()
+  const dimTint = new T.Color(0x2a368a)
+  const tempColor = new T.Color()
+  const hiddenMatrix = new T.Matrix4().makeScale(0, 0, 0)
 
-  const camDir = new T.Vector3(0.24, 0.62, 0.75).normalize()
+  // High oblique view from the lower sky looking down onto the italic DIFY wall:
+  // separates strokes cleanly so large crowds never look noisy while preserving stacked depth.
+  const camDir = new T.Vector3(0.18, 0.85, 0.49).normalize()
   let hasCameraPosition = false
 
   function formationCamera(narrow) {
-    // Fit the full formation (from 1 figure up to 126-figure DIFY banner + outer rings) cleanly in frame.
+    // Fit the full formation (from 1 figure up to 126-figure stacked DIFY monument) cleanly in frame.
     const fov = narrow ? 44 : 40
     const aspect = viewportWidth / Math.max(1, viewportHeight)
     const tanV = Math.tan((fov * Math.PI) / 360)
     const tanH = tanV * Math.max(0.65, aspect)
     const bounds = formationBounds(formationSlots)
-    const halfW = bounds.spanX * 0.5 + 1.1
-    const halfD = bounds.spanZ * 0.5 + 1.1
-    const projectedHalfV = halfD * 0.66 + bounds.maxY * 0.44
-    const distX = (halfW * 1.16) / tanH
-    const distY = (projectedHalfV * 1.24) / tanV
-    let dist = Math.max(15.5, distX, distY)
+    const halfW = bounds.spanX * 0.5 + 1.2
+    const halfD = bounds.spanZ * 0.5 + 1.2
+    const projectedHalfV = halfD * 0.86 + bounds.maxY * 0.42
+    const distX = (halfW * 1.14) / tanH
+    const distY = (projectedHalfV * 1.22) / tanV
+    let dist = Math.max(16, distX, distY)
 
-    let lookX = bounds.centerX + 0.15
-    let lookY = bounds.maxY * 0.24
-    let lookZ = bounds.centerZ + 0.65
+    let lookX = bounds.centerX + 0.1
+    let lookY = bounds.maxY * 0.28
+    let lookZ = bounds.centerZ + 0.55
 
     // Gently focus toward the highlighted contributor so they are effortless to spot even in a 126-person crowd.
     if (mode === 'formation' && focusedIndex >= 0 && formationSlots[focusedIndex]) {
       const slot = formationSlots[focusedIndex]
-      const focusWeight = displayEntries.length > 24 ? 0.44 : 0.24
+      const focusWeight = displayEntries.length > 24 ? 0.46 : 0.26
       lookX = lerp(lookX, slot.x, focusWeight)
-      lookY = lerp(lookY, slot.y + 1.5, focusWeight * 0.75)
+      lookY = lerp(lookY, slot.y + 1.5, focusWeight * 0.8)
       lookZ = lerp(lookZ, slot.z, focusWeight)
-      dist *= displayEntries.length > 36 ? 0.76 : 0.9
+      dist *= displayEntries.length > 36 ? 0.72 : 0.88
     }
 
     const look = new T.Vector3(lookX, lookY, lookZ)
@@ -405,22 +417,95 @@ export function createPlaza(node, callbacks = {}) {
     activeBatch = null
   }
 
+  function rebuildFocusedHero() {
+    focusedHero.clear()
+    if (focusedIndex < 0 || !displayEntries[focusedIndex]) {
+      focusedHero.visible = false
+      return
+    }
+    const heroModel = makeFigure(displayEntries[focusedIndex].figure, { pose: 'cheer' })
+    heroModel.traverse(child => {
+      if (child.isMesh) child.renderOrder = 3
+    })
+    focusedHero.add(heroModel)
+  }
+
+  function applySpotlightDimming() {
+    if (!activeBatch) return
+    const dimming = focusDim > 0.01 && focusedIndex >= 0 && mode === 'formation'
+    const mat = activeBatch.material
+    const targetOpacity = dimming ? lerp(1, 0.26, focusDim) : 1
+    if (mat.transparent !== dimming || mat.depthWrite !== !dimming) {
+      mat.transparent = dimming
+      mat.depthWrite = !dimming
+      mat.needsUpdate = true
+    }
+    mat.opacity = targetOpacity
+
+    // Recompute per-instance tinted colors only when dim level or focused target actually changes.
+    if (Math.abs(focusDim - lastColorDim) < 0.008 && focusedIndex === lastColorFocus) return
+    lastColorDim = focusDim
+    lastColorFocus = focusedIndex
+
+    const refs = activeBatch.actorRefs
+    const heroState = focusedIndex >= 0 ? actorStates[focusedIndex] : null
+    const heroCamDistSq = heroState
+      ? (heroState.x - cameraPos.x) ** 2 + (heroState.y - cameraPos.y) ** 2 + (heroState.z - cameraPos.z) ** 2
+      : Infinity
+
+    for (let i = 0; i < refs.length; i++) {
+      const parts = refs[i]
+      if (!dimming || i === focusedIndex) {
+        for (let p = 0; p < parts.length; p++) {
+          const ref = parts[p]
+          ref.instanced.setColorAt(ref.instanceId, ref.baseColor)
+        }
+        continue
+      }
+      const st = actorStates[i]
+      const distSq = st ? (st.x - cameraPos.x) ** 2 + (st.y - cameraPos.y) ** 2 + (st.z - cameraPos.z) ** 2 : Infinity
+      // Figures standing in front of the highlighted contributor fade even further so they never obscure the hero.
+      const inFront = distSq < heroCamDistSq + 1.5
+      const tintStrength = (inFront ? 0.78 : 0.56) * focusDim
+      for (let p = 0; p < parts.length; p++) {
+        const ref = parts[p]
+        tempColor.copy(ref.baseColor).lerp(dimTint, tintStrength)
+        ref.instanced.setColorAt(ref.instanceId, tempColor)
+      }
+    }
+    for (const mesh of activeBatch.meshes) {
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+  }
+
   function writeTransforms() {
     if (!activeBatch) return
+    const useHeroOverlay = focusDim > 0.01 && focusedIndex >= 0 && mode === 'formation' && focusedHero.children.length > 0
     const refs = activeBatch.actorRefs
     for (let i = 0; i < actorStates.length; i++) {
       const st = actorStates[i]
-      tempPos.set(st.x, st.y + st.hop, st.z)
-      tempEuler.set(st.tiltX, st.yaw, st.tiltZ)
-      tempQuat.setFromEuler(tempEuler)
-      tempScale.setScalar(st.scale)
-      actorMatrix.compose(tempPos, tempQuat, tempScale)
-
       const parts = refs[i]
-      for (let p = 0; p < parts.length; p++) {
-        const ref = parts[p]
-        combinedMatrix.multiplyMatrices(actorMatrix, ref.localMatrix)
-        ref.instanced.setMatrixAt(ref.instanceId, combinedMatrix)
+      if (useHeroOverlay && i === focusedIndex) {
+        for (let p = 0; p < parts.length; p++) {
+          const ref = parts[p]
+          ref.instanced.setMatrixAt(ref.instanceId, hiddenMatrix)
+        }
+        focusedHero.position.set(st.x, st.y + st.hop, st.z)
+        focusedHero.rotation.set(st.tiltX, st.yaw, st.tiltZ)
+        focusedHero.scale.setScalar(st.scale * 1.04)
+        focusedHero.visible = true
+      } else {
+        tempPos.set(st.x, st.y + st.hop, st.z)
+        tempEuler.set(st.tiltX, st.yaw, st.tiltZ)
+        tempQuat.setFromEuler(tempEuler)
+        tempScale.setScalar(st.scale)
+        actorMatrix.compose(tempPos, tempQuat, tempScale)
+
+        for (let p = 0; p < parts.length; p++) {
+          const ref = parts[p]
+          combinedMatrix.multiplyMatrices(actorMatrix, ref.localMatrix)
+          ref.instanced.setMatrixAt(ref.instanceId, combinedMatrix)
+        }
       }
 
       const elevation = Math.max(0, st.y + st.hop - 0.02)
@@ -429,6 +514,9 @@ export function createPlaza(node, callbacks = {}) {
       shadowMatrix.setPosition(st.x, 0.012, st.z)
       shadow.setMatrixAt(i, shadowMatrix)
     }
+
+    if (!useHeroOverlay) focusedHero.visible = false
+    applySpotlightDimming()
 
     for (const mesh of activeBatch.meshes) mesh.instanceMatrix.needsUpdate = true
     shadow.count = actorStates.length
@@ -439,14 +527,14 @@ export function createPlaza(node, callbacks = {}) {
       const target = actorStates[focusedIndex]
       const ringY = mode === 'formation' ? Math.max(0.018, target.y - 0.01) : 0.03
       spotlight.position.set(target.x, ringY, target.z)
-      spotlight.scale.setScalar(mode === 'playing' ? 1.15 : 1.08)
+      spotlight.scale.setScalar(mode === 'playing' ? 1.15 : 1.12)
       spotlight.visible = true
 
       spotlightBeam.position.set(target.x, ringY, target.z)
-      spotlightBeam.visible = mode === 'formation'
-      beamMat.opacity = 0.19 + Math.sin(animTime * 3.4) * 0.04
+      spotlightBeam.visible = mode === 'formation' && focusDim > 0.05
+      beamMat.opacity = (0.24 + Math.sin(animTime * 3.4) * 0.05) * focusDim
 
-      beacon.position.set(target.x, target.y + target.hop + 4.15 * target.scale + Math.sin(animTime * 4.5) * 0.18, target.z)
+      beacon.position.set(target.x, target.y + target.hop + 4.25 * target.scale + Math.sin(animTime * 4.5) * 0.18, target.z)
       beacon.rotation.y = animTime * 2.2
       beacon.visible = true
 
@@ -686,6 +774,9 @@ export function createPlaza(node, callbacks = {}) {
       else if (mode === 'gameover') updateGameOver(dt)
       else if (mode === 'returning') updateReturning(dt)
 
+      const targetDim = mode === 'formation' && focusedIndex >= 0 ? 1 : 0
+      focusDim = reducedMotion ? targetDim : lerp(focusDim, targetDim, 1 - Math.exp(-9 * dt))
+
       syncCamera(false, dt)
       writeTransforms()
       render()
@@ -736,8 +827,12 @@ export function createPlaza(node, callbacks = {}) {
       const picked = displayEntries[bestIndex]
       if (picked) {
         focusedIndex = bestIndex
+        lastColorFocus = -2
+        rebuildFocusedHero()
+        if (reducedMotion) focusDim = 1
         callbacks.onPick?.(picked)
         if (!rafId) {
+          syncCamera(true)
           writeTransforms()
           render()
         }
@@ -779,6 +874,9 @@ export function createPlaza(node, callbacks = {}) {
       shadow.instanceMatrix.needsUpdate = true
       spotlight.visible = false
       spotlightBeam.visible = false
+      focusedHero.visible = false
+      focusedHero.clear()
+      focusDim = 0
       beacon.visible = false
       headArrow.visible = false
       arena.setOpacity(0, false)
@@ -790,6 +888,10 @@ export function createPlaza(node, callbacks = {}) {
     const models = displayEntries.map((entry, index) => makeFigure(entry.figure, { pose: formationSlots[index].pose }))
     activeBatch = buildDynamicBatch(models)
     crowd.add(activeBatch.group)
+    lastColorDim = -1
+    lastColorFocus = -2
+    rebuildFocusedHero()
+    if (reducedMotion) focusDim = focusedIndex >= 0 ? 1 : 0
 
     actorStates.length = displayEntries.length
     applyFormationInstant()
