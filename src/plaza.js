@@ -112,6 +112,21 @@ function batch(figures) {
   return group
 }
 
+export function framePlazaCamera(camera, bounds, width, height, bottomInset = 0) {
+  const aspect = width / height
+  const topPadding = height * 0.15
+  const bottomPadding = Math.max(topPadding, bottomInset)
+  const verticalFraction = 1 - (topPadding + bottomPadding) / height
+  const halfHeight = Math.max((bounds.max.y - bounds.min.y) / (2 * verticalFraction), (bounds.max.x - bounds.min.x) / (1.78 * aspect))
+  const x = (bounds.max.x + bounds.min.x) / 2
+  const y = (bounds.max.y + bounds.min.y) / 2 + halfHeight * (topPadding - bottomPadding) / height
+  camera.left = x - halfHeight * aspect
+  camera.right = x + halfHeight * aspect
+  camera.top = y + halfHeight
+  camera.bottom = y - halfHeight
+  camera.updateProjectionMatrix()
+}
+
 export function createPlaza(node) {
   const scene = new T.Scene()
   scene.fog = new T.Fog(0x4652d2, 18, 56)
@@ -132,6 +147,7 @@ export function createPlaza(node) {
   spotlight.scale.set(1.12, 1, 0.81)
   spotlight.visible = false
   scene.add(crowd, shadow, spotlight)
+  const featuredLabel = node.querySelector('.featured-label')
   const bounds = new T.Box3()
   const box = new T.Box3()
   const corner = new T.Vector3()
@@ -183,16 +199,10 @@ export function createPlaza(node) {
       : Math.min(Math.ceil(count / 2), Math.max(2, Math.round(Math.sqrt(count * aspect * 1.45))))
     if (columns !== nextColumns) place(nextColumns)
     if (bounds.isEmpty()) return
-    const halfHeight = Math.max((bounds.max.y - bounds.min.y) / 1.60, (bounds.max.x - bounds.min.x) / (1.78 * aspect))
-    const x = (bounds.max.x + bounds.min.x) / 2
-    const y = (bounds.max.y + bounds.min.y) / 2 + halfHeight * 0.02
-    camera.left = x - halfHeight * aspect
-    camera.right = x + halfHeight * aspect
-    camera.top = y + halfHeight
-    camera.bottom = y - halfHeight
+    const bottomInset = featuredLabel?.offsetHeight ? height - featuredLabel.offsetTop + 8 : 0
+    framePlazaCamera(camera, bounds, width, height, bottomInset)
     scene.fog.near = -bounds.min.z * 0.76
     scene.fog.far = -bounds.min.z * 2.35
-    camera.updateProjectionMatrix()
   }
 
   const { render } = mountRenderer(node, scene, camera, frame)
