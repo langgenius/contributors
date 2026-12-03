@@ -105,6 +105,58 @@ function batch(figures) {
   return group
 }
 
+export function framePlazaCamera(camera, figureBounds, width, height, bottomInset = 0) {
+  const count = figureBounds.length
+  const narrow = width < 480
+  camera.aspect = width / height
+  camera.fov = narrow ? 45 : 39
+  if (!count) {
+    camera.updateProjectionMatrix()
+    return 0
+  }
+
+  const target = new T.Vector3()
+  if (count <= shelfCapacity) {
+    const distance = count === 1 ? (narrow ? 7.5 : 7) : (narrow ? 12.8 : 11.2)
+    camera.position.set(count === 1 ? 0.85 : 1.6, count > 4 ? 6.2 : 3.9, distance)
+    target.set(0, count === 1 ? 1.65 : 1.35, -Math.floor((count - 1) / 4) * 0.9)
+  } else {
+    camera.position.set(5.3, 8.2, narrow ? 17.7 : 17.0)
+    target.set(0.15, 1.3, Math.max(-3.7, 7 - Math.floor(count / 14) * 1.35))
+  }
+  camera.lookAt(target)
+
+  const viewRotation = new T.Matrix4().makeRotationFromQuaternion(camera.quaternion.clone().invert())
+  const halfFovSlope = Math.tan(T.MathUtils.degToRad(camera.fov / 2))
+  const horizontalSlope = halfFovSlope * camera.aspect * 0.90
+  const topPadding = height * 0.15
+  const bottomPadding = Math.max(topPadding, bottomInset)
+  const verticalSlope = halfFovSlope * (1 - (topPadding + bottomPadding) / height)
+  const viewBox = new T.Box3()
+  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity
+  let nearestZ = -Infinity, farthestZ = Infinity
+  for (const box of figureBounds) {
+    const { min, max } = viewBox.copy(box).applyMatrix4(viewRotation)
+    // Fit each edge at the box's nearest depth, where the perspective frustum is narrowest.
+    left = Math.min(left, min.x - max.z * horizontalSlope)
+    right = Math.max(right, max.x + max.z * horizontalSlope)
+    bottom = Math.min(bottom, min.y - max.z * verticalSlope)
+    top = Math.max(top, max.y + max.z * verticalSlope)
+    nearestZ = Math.max(nearestZ, max.z)
+    farthestZ = Math.min(farthestZ, min.z)
+  }
+  const cameraZ = Math.max(
+    (nearestZ + farthestZ) / 2 + camera.position.distanceTo(target),
+    nearestZ + camera.near,
+    (right - left) / (2 * horizontalSlope),
+    (top - bottom) / (2 * verticalSlope)
+  )
+  camera.position.set((left + right) / 2, (bottom + top) / 2, cameraZ).applyQuaternion(camera.quaternion)
+  camera.far = Math.max(100, cameraZ - farthestZ + 1)
+  camera.setViewOffset(width, height, 0, (bottomPadding - topPadding) / 2, width, height)
+  return cameraZ - nearestZ
+}
+
 export function createPlaza(node) {
   const scene = new T.Scene()
   scene.fog = new T.Fog(0x4652d2, 18, 56)
@@ -130,20 +182,14 @@ export function createPlaza(node) {
   spotlight.scale.set(1.12, 1, 0.81)
   spotlight.visible = false
   scene.add(crowd, shadow, spotlight)
-  let figureCount = 0
+  const featuredLabel = node.querySelector('.featured-label')
+  let figureBounds = []
   function frame(width, height) {
-    const narrow = width < 480
-    camera.aspect = width / height
-    camera.fov = narrow ? 45 : 39
-    if (figureCount <= shelfCapacity) {
-      const distance = figureCount <= 1 ? (narrow ? 7.5 : 7) : (narrow ? 12.8 : 11.2)
-      camera.position.set(figureCount <= 1 ? 0.85 : 1.6, figureCount > 4 ? 6.2 : 3.9, distance)
-      camera.lookAt(0, figureCount <= 1 ? 1.65 : 1.35, -Math.floor(Math.max(0, figureCount - 1) / 4) * 0.9)
-    } else {
-      camera.position.set(5.3, 8.2, narrow ? 17.7 : 17.0)
-      camera.lookAt(0.15, 1.3, Math.max(-3.7, 7 - Math.floor(figureCount / 14) * 1.35))
-    }
-    camera.updateProjectionMatrix()
+    const bottomInset = featuredLabel?.offsetHeight ? height - featuredLabel.offsetTop + 8 : 0
+    const closestDepth = framePlazaCamera(camera, figureBounds, width, height, bottomInset)
+    const fogOffset = Math.max(0, closestDepth - 10)
+    scene.fog.near = 18 + fogOffset
+    scene.fog.far = 56 + fogOffset
   }
   const { render } = mountRenderer(node, scene, camera, frame)
   return function updateFeatured(entries, focusedLogin) {
@@ -156,7 +202,7 @@ export function createPlaza(node) {
     spotlight.visible = false
     const focused = entries.find(entry => entry.login === focusedLogin)
     const visible = visiblePlazaEntries(entries, focusedLogin)
-    figureCount = visible.length
+    const figureCount = visible.length
     const placements = figureCount <= shelfCapacity ? smallGroupSlots(figureCount) : slots
     const figures = visible.map((entry, index) => {
       const { x, z, scale, rotation } = placements[index]
@@ -178,6 +224,7 @@ export function createPlaza(node) {
     shadow.instanceMatrix.needsUpdate = true
     shadow.computeBoundingSphere()
     if (figures.length) crowd.add(batch(figures))
+    figureBounds = figures.map(figure => new T.Box3().setFromObject(figure))
     if (node.clientWidth && node.clientHeight) frame(node.clientWidth, node.clientHeight)
     render()
   }
