@@ -197,8 +197,8 @@ function createArenaOverlay(grid) {
         wallMat.color.setHex(0xff7b9c)
         wallMat.emissive.setHex(0xe32652)
       } else if (tone === 'victory') {
-        wallMat.color.setHex(0xffe680)
-        wallMat.emissive.setHex(0xffb703)
+        wallMat.color.setHex(0xffffff)
+        wallMat.emissive.setHex(0x0033ff)
       } else {
         wallMat.color.setHex(0x99b8ff)
         wallMat.emissive.setHex(0x3b66ff)
@@ -207,37 +207,84 @@ function createArenaOverlay(grid) {
   }
 }
 
+// Dify-branded blue-and-white portal gate: rounded glowing archway, energy aperture, and floating Dify blue dot.
 function createGoalPortal() {
   const group = new T.Group()
+  const difyBlue = 0x0033ff
+  const pureWhite = 0xffffff
+  const iceBlue = 0xcfe0ff
+
+  // Ground aperture rings (white rim + Dify blue core + soft glowing floor entry).
   const outerRing = new T.Mesh(
-    new T.RingGeometry(0.82, 1.16, 48).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0xffe46b, side: T.DoubleSide, transparent: true, opacity: 0.95 })
+    new T.RingGeometry(0.92, 1.24, 48).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: pureWhite, side: T.DoubleSide, transparent: true, opacity: 0.96 })
   )
-  outerRing.position.y = 0.04
+  outerRing.position.y = 0.045
+  const blueRing = new T.Mesh(
+    new T.RingGeometry(0.68, 0.92, 48).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: difyBlue, side: T.DoubleSide, transparent: true, opacity: 0.95 })
+  )
+  blueRing.position.y = 0.04
   const innerDisc = new T.Mesh(
-    new T.CircleGeometry(0.76, 36).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0xfff5c2, side: T.DoubleSide, transparent: true, opacity: 0.42 })
+    new T.CircleGeometry(0.68, 36).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: iceBlue, side: T.DoubleSide, transparent: true, opacity: 0.55 })
   )
-  innerDisc.position.y = 0.03
-  const beamGeo = new T.CylinderGeometry(0.62, 0.96, 5.4, 24, 1, true)
-  beamGeo.translate(0, 2.7, 0)
-  const beam = new T.Mesh(
-    beamGeo,
-    new T.MeshBasicMaterial({
-      color: 0xffdf6b,
-      transparent: true,
-      opacity: 0.3,
-      side: T.DoubleSide,
-      depthWrite: false,
-      blending: T.AdditiveBlending
-    })
+  innerDisc.position.y = 0.035
+
+  // Standing Dify blue-white arch gate ("portal opening" to drive the train into).
+  const whiteFrameMat = new T.MeshStandardMaterial({
+    color: pureWhite,
+    emissive: 0xbfd4ff,
+    emissiveIntensity: 0.45,
+    roughness: 0.25
+  })
+  const blueAccentMat = new T.MeshStandardMaterial({
+    color: difyBlue,
+    emissive: difyBlue,
+    emissiveIntensity: 0.72,
+    roughness: 0.25
+  })
+
+  const pillarGeo = new T.CylinderGeometry(0.15, 0.17, 2.2, 16)
+  const leftPillar = new T.Mesh(pillarGeo, whiteFrameMat)
+  leftPillar.position.set(-0.92, 1.1, 0)
+  const rightPillar = new T.Mesh(pillarGeo, whiteFrameMat)
+  rightPillar.position.set(0.92, 1.1, 0)
+
+  const arch = new T.Mesh(new T.TorusGeometry(0.92, 0.155, 14, 32, Math.PI), whiteFrameMat)
+  arch.position.set(0, 2.2, 0)
+  const innerArch = new T.Mesh(new T.TorusGeometry(0.76, 0.075, 12, 32, Math.PI), blueAccentMat)
+  innerArch.position.set(0, 2.2, 0)
+
+  // Translucent blue-white portal curtain inside the opening.
+  const curtainShape = new T.Shape()
+  curtainShape.moveTo(-0.76, 0)
+  curtainShape.lineTo(-0.76, 2.2)
+  curtainShape.absarc(0, 2.2, 0.76, Math.PI, 0, true)
+  curtainShape.lineTo(0.76, 0)
+  curtainShape.closePath()
+  const curtainMat = new T.MeshBasicMaterial({
+    color: 0x6ea8ff,
+    transparent: true,
+    opacity: 0.34,
+    side: T.DoubleSide,
+    depthWrite: false,
+    blending: T.AdditiveBlending
+  })
+  const curtain = new T.Mesh(new T.ShapeGeometry(curtainShape, 24), curtainMat)
+  curtain.position.y = 0.04
+
+  // Floating Dify signature blue-and-white pixel mark above the arch (nod to Dify's iconic blue dot).
+  const crest = new T.Group()
+  const crestCore = new T.Mesh(new T.BoxGeometry(0.42, 0.42, 0.42), blueAccentMat)
+  const crestHalo = new T.Mesh(
+    new T.TorusGeometry(0.42, 0.055, 10, 28),
+    new T.MeshBasicMaterial({ color: pureWhite, transparent: true, opacity: 0.92 })
   )
-  const star = new T.Mesh(
-    new T.OctahedronGeometry(0.62, 0),
-    new T.MeshStandardMaterial({ color: 0xfff099, emissive: 0xffa600, emissiveIntensity: 0.85, roughness: 0.2 })
-  )
-  star.position.y = 2.65
-  group.add(innerDisc, outerRing, beam, star)
+  crest.add(crestCore, crestHalo)
+  crest.position.set(0, 3.85, 0)
+
+  group.add(innerDisc, blueRing, outerRing, leftPillar, rightPillar, arch, innerArch, curtain, crest)
   group.visible = false
   return {
     group,
@@ -246,11 +293,12 @@ function createGoalPortal() {
       if (!group.visible) return
       const pos = gridToWorld(goal.gx, goal.gy, SNAKE_GRID)
       group.position.set(pos.x, 0, pos.z)
-      const pulse = 1 + Math.sin(time * 5.2) * 0.1
+      const pulse = 1 + Math.sin(time * 4.8) * 0.08
       outerRing.scale.setScalar(pulse)
-      star.position.y = 2.65 + Math.sin(time * 4.4) * 0.3
-      star.rotation.y = time * 2.6
-      star.rotation.z = Math.sin(time * 2.1) * 0.25
+      curtainMat.opacity = 0.28 + Math.sin(time * 4.2) * 0.1
+      crest.position.y = 3.85 + Math.sin(time * 4.0) * 0.22
+      crest.rotation.y = time * 2.2
+      crestHalo.rotation.x = time * 1.6
     }
   }
 }

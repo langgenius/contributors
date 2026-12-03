@@ -322,3 +322,16 @@ test('catching the last free figure spawns a random GOAL portal and entering it 
   const solo = createPlazaSnake({ actorCount: 1, headIndex: 0, grid, random: () => 0.3 })
   assert.ok(solo.getSnapshot().goal)
 })
+
+test('very small crowds (< 7) avoid sparse Y split and stay compact together', () => {
+  assert.equal(resolveFormationLabel('Y', 3), 'D')
+  const tiny = buildFormationSlots('Y', 3)
+  assert.equal(tiny.length, 3)
+  // All 3 figures stand side-by-side on row 0 without a wide gap.
+  assert.ok(tiny.every(slot => slot.row === 0))
+  assert.equal(tiny[1].col - tiny[0].col, 1)
+  assert.equal(tiny[2].col - tiny[1].col, 1)
+
+  // Once 7+ contributors are present, Y forms a complete connected letter and is allowed.
+  assert.equal(resolveFormationLabel('Y', 7), 'Y')
+})

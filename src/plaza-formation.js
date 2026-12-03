@@ -101,8 +101,14 @@ export function formationTier(count) {
   return 'single'
 }
 
+export function effectiveSingleLetter(letter, count) {
+  // Avoid sparse top-row split (e.g. "Y" has #...# on row 0) when there are fewer than 7 figures.
+  if (count < 7 && letter === 'Y') return 'D'
+  return GLYPHS_5[letter] ? letter : 'D'
+}
+
 export function resolveFormationLabel(letter, count) {
-  return count >= FULL_WORD_THRESHOLD ? 'DIFY' : letter
+  return count >= FULL_WORD_THRESHOLD ? 'DIFY' : effectiveSingleLetter(letter, count)
 }
 
 function singleGlyphCells(letter) {
@@ -161,7 +167,8 @@ function singlePose(cell, layer, isTop) {
 
 // Tier 1 (< 38): Original single italic letter stacked wall with oblique camera.
 function buildSingleLetterSlots(letter, count) {
-  const { cells, rowCount, colCount } = singleGlyphCells(letter)
+  const chosen = effectiveSingleLetter(letter, count)
+  const { cells, rowCount, colCount } = singleGlyphCells(chosen)
   const centerCol = (colCount - 1) / 2
   const centerRow = (rowCount - 1) / 2
   const cellCount = cells.length
