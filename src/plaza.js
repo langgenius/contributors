@@ -217,20 +217,35 @@ export function createPlaza(node, callbacks = {}) {
   shadow.count = 0
   shadow.frustumCulled = false
 
-  // Glowing bleacher steps (Tier 2) and choreography floor tiles (Tier 3) that frame the DIFY silhouette.
+  // Glowing bleacher step tops (Tier 2) and choreography floor tiles (Tier 3) that frame the DIFY silhouette.
   const padGeo = new T.BoxGeometry(1, 1, 1)
   const padMat = new T.MeshStandardMaterial({
-    color: 0xcfe0ff,
+    color: 0xd8e6ff,
     emissive: 0x4b74ff,
-    emissiveIntensity: 0.45,
-    roughness: 0.4,
+    emissiveIntensity: 0.48,
+    roughness: 0.35,
     transparent: true,
-    opacity: 0.52
+    opacity: 0.62
   })
   const stagePads = new T.InstancedMesh(padGeo, padMat, PLAZA_CAPACITY)
   stagePads.count = 0
   stagePads.visible = false
   stagePads.frustumCulled = false
+
+  // Grounded translucent crystal pillars supporting the 5-tier bleacher steps (Tier 2).
+  const pillarMat = new T.MeshStandardMaterial({
+    color: 0x9bb8ff,
+    emissive: 0x2c48c8,
+    emissiveIntensity: 0.35,
+    roughness: 0.3,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false
+  })
+  const stagePillars = new T.InstancedMesh(padGeo, pillarMat, PLAZA_CAPACITY)
+  stagePillars.count = 0
+  stagePillars.visible = false
+  stagePillars.frustumCulled = false
 
   const spotlight = new T.Mesh(
     new T.RingGeometry(0.76, 1.04, 48).rotateX(-Math.PI / 2),
@@ -275,7 +290,7 @@ export function createPlaza(node, callbacks = {}) {
   const focusedHero = new T.Group()
   focusedHero.visible = false
   const arena = createArenaOverlay(SNAKE_GRID)
-  scene.add(arena.group, stagePads, crowd, shadow, spotlight, spotlightBeam, focusedHero, beacon, headArrow)
+  scene.add(arena.group, stagePillars, stagePads, crowd, shadow, spotlight, spotlightBeam, focusedHero, beacon, headArrow)
 
   let viewportWidth = 1
   let viewportHeight = 1
@@ -315,7 +330,8 @@ export function createPlaza(node, callbacks = {}) {
   const hiddenMatrix = new T.Matrix4().makeScale(0, 0, 0)
 
   const singleCamDir = new T.Vector3(0.24, 0.62, 0.75).normalize()
-  const bleacherCamDir = new T.Vector3(0, 0.34, 0.94).normalize()
+  // Gentle 8-degree horizontal angle reveals the 3D thickness of the grounded crystal bleacher pillars.
+  const bleacherCamDir = new T.Vector3(0.14, 0.36, 0.92).normalize()
   const choreoCamDir = new T.Vector3(0, 0.78, 0.62).normalize()
   const gameCamDir = new T.Vector3(0, 0.82, 0.57).normalize()
   let hasCameraPosition = false
@@ -463,6 +479,7 @@ export function createPlaza(node, callbacks = {}) {
 
   function updateStagePads() {
     let padCount = 0
+    let pillarCount = 0
     for (let i = 0; i < formationSlots.length; i++) {
       const slot = formationSlots[i]
       if (!slot.hasPad || !slot.padSize) continue
@@ -470,10 +487,23 @@ export function createPlaza(node, callbacks = {}) {
       shadowMatrix.makeScale(pw, ph, pd)
       shadowMatrix.setPosition(slot.x, slot.y - ph * 0.5, slot.z)
       stagePads.setMatrixAt(padCount++, shadowMatrix)
+
+      if (slot.padGrounded) {
+        const pillarHeight = slot.y - ph
+        if (pillarHeight > 0.04) {
+          shadowMatrix.makeScale(pw * 0.96, pillarHeight, pd * 0.94)
+          shadowMatrix.setPosition(slot.x, pillarHeight * 0.5, slot.z)
+          stagePillars.setMatrixAt(pillarCount++, shadowMatrix)
+        }
+      }
     }
     stagePads.count = padCount
     stagePads.instanceMatrix.needsUpdate = true
     stagePads.visible = padCount > 0 && mode === 'formation'
+
+    stagePillars.count = pillarCount
+    stagePillars.instanceMatrix.needsUpdate = true
+    stagePillars.visible = pillarCount > 0 && mode === 'formation'
   }
 
   function rebuildFocusedHero() {
@@ -581,10 +611,15 @@ export function createPlaza(node, callbacks = {}) {
     if (!useHeroOverlay) focusedHero.visible = false
     applySpotlightDimming()
 
-    stagePads.visible = stagePads.count > 0 && (mode === 'formation' || mode === 'returning')
+    const showStage = mode === 'formation' || mode === 'returning'
+    const returnFade = mode === 'returning' ? transitionProgress : 1
+    stagePads.visible = stagePads.count > 0 && showStage
     if (stagePads.visible) {
-      const returnFade = mode === 'returning' ? transitionProgress : 1
-      padMat.opacity = lerp(0.5, 0.16, focusDim) * returnFade
+      padMat.opacity = lerp(0.62, 0.16, focusDim) * returnFade
+    }
+    stagePillars.visible = stagePillars.count > 0 && showStage
+    if (stagePillars.visible) {
+      pillarMat.opacity = lerp(0.24, 0.06, focusDim) * returnFade
     }
 
     for (const mesh of activeBatch.meshes) mesh.instanceMatrix.needsUpdate = true
@@ -943,6 +978,8 @@ export function createPlaza(node, callbacks = {}) {
       shadow.instanceMatrix.needsUpdate = true
       stagePads.count = 0
       stagePads.visible = false
+      stagePillars.count = 0
+      stagePillars.visible = false
       spotlight.visible = false
       spotlightBeam.visible = false
       focusedHero.visible = false

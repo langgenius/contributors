@@ -196,16 +196,17 @@ function buildSingleLetterSlots(letter, count) {
   return slots
 }
 
-// Tier 2 (38..86): 5-tier stadium bleachers spelling crisp upright DIFY;
-// each upper row stands on a higher step so back rows are never occluded and every face stays clear.
-// Extra figures (> 38) stand on an elevated staggered back-riser so their full heads and cheering arms peek out clearly.
+// Tier 2 (38..86): Compact 5-tier 3D stadium bleachers spelling bold upright DIFY;
+// tight shoulder-to-shoulder spacing and grounded crystal step pillars give strong 3D volume,
+// while extra figures (> 38) stand on elevated staggered back-risers so their full faces peek out.
 function buildBleacherWordSlots(count) {
-  const { cells, rowCount, colCount } = wordCells(GLYPHS_5, 1.8)
+  const { cells, rowCount, colCount } = wordCells(GLYPHS_5, 1.65)
   const centerCol = (colCount - 1) / 2
   const centerRow = (rowCount - 1) / 2
-  const stepX = 1.92
-  const stepZ = 2.45
-  const riseY = 2.75
+  const stepX = 1.54
+  const stepZ = 2.05
+  const riseY = 2.42
+  const baseElevation = 0.38
   const cellCount = cells.length
   const slots = []
 
@@ -213,10 +214,9 @@ function buildBleacherWordSlots(count) {
     const depthLayer = Math.floor(i / cellCount)
     const cell = cells[i % cellCount]
     const tierStep = (rowCount - 1) - cell.row
-    // Stagger back-row depth figures slightly sideways and raise them by ~1.38 so full faces peek over the front row.
-    const x = (cell.col - centerCol) * stepX + depthLayer * 0.52
-    const y = 0.02 + tierStep * riseY + depthLayer * 1.38
-    const z = (cell.row - centerRow) * stepZ - depthLayer * 1.15
+    const x = (cell.col - centerCol) * stepX + depthLayer * 0.42
+    const y = baseElevation + tierStep * riseY + depthLayer * 1.28
+    const z = (cell.row - centerRow) * stepZ - depthLayer * 1.05
     const isFront = depthLayer === 0
     const pose = cell.row === 0 && isFront
       ? 'cheer'
@@ -230,14 +230,15 @@ function buildBleacherWordSlots(count) {
       tiltX: 0,
       tiltZ: 0,
       headPitch: 0,
-      scale: isFront ? 0.94 : 0.88,
+      scale: isFront ? 1.04 : 0.96,
       pose,
       layer: depthLayer,
       tier: 'bleachers',
       zone: isFront ? 'letter-base' : 'letter-stack',
       fullWord: true,
       hasPad: isFront,
-      padSize: [stepX * 0.92, 0.28, stepZ * 0.72],
+      padGrounded: isFront,
+      padSize: [stepX * 0.98, 0.24, stepZ * 0.86],
       col: cell.col,
       row: cell.row
     })
