@@ -1,10 +1,8 @@
 export const FORMATION_LETTERS = ['D', 'I', 'F', 'Y']
 export const PLAZA_CAPACITY = 126
 
-// Compact 5-row retro arcade / TUI italic block glyphs.
-// Single letter fits small crowds; >= 38 contributors unlocks full "DIFY".
-// Overflow keeps stacking vertically onto the letter(s) so the silhouette stays crisp and thick.
-const GLYPHS = {
+// Compact 5-row retro italic glyphs for single-letter wall (< 38) and 5-tier stadium bleachers (38..86).
+const GLYPHS_5 = {
   D: [
     '###.',
     '#..#',
@@ -35,41 +33,83 @@ const GLYPHS = {
   ]
 }
 
-export const FULL_WORD_THRESHOLD = FORMATION_LETTERS.reduce(
-  (sum, ch) => sum + GLYPHS[ch].join('').replaceAll('.', '').length,
-  0
-) // 12 + 9 + 10 + 7 = 38
+// High-resolution 7-row bold glyphs for the mass-card / choreography formation (>= 87).
+const GLYPHS_7_BOLD = {
+  D: [
+    '#####.',
+    '##..##',
+    '##..##',
+    '##..##',
+    '##..##',
+    '##..##',
+    '#####.'
+  ],
+  I: [
+    '####',
+    '.##.',
+    '.##.',
+    '.##.',
+    '.##.',
+    '.##.',
+    '####'
+  ],
+  F: [
+    '#####',
+    '##...',
+    '##...',
+    '####.',
+    '##...',
+    '##...',
+    '##...'
+  ],
+  Y: [
+    '##..##',
+    '##..##',
+    '.####.',
+    '..##..',
+    '..##..',
+    '..##..',
+    '..##..'
+  ]
+}
 
-const STEP_X = 2.1
-const STEP_Z = 2.25
-const ITALIC_SHEAR = 0.78
+function countGlyphSet(set) {
+  return FORMATION_LETTERS.reduce(
+    (sum, ch) => sum + set[ch].join('').replaceAll('.', '').length,
+    0
+  )
+}
+
+export const FULL_WORD_THRESHOLD = countGlyphSet(GLYPHS_5) // 38 -> unlocks Tier 2 (5-tier bleacher DIFY)
+export const BOLD_WORD_THRESHOLD = countGlyphSet(GLYPHS_7_BOLD) // 87 -> unlocks Tier 3 (7-row bold choreography DIFY)
+
+const SINGLE_STEP_X = 2.05
+const SINGLE_STEP_Z = 2.15
+const SINGLE_SHEAR = 0.78
 const STACK_Y = 2.48
-const STACK_OFFSET_X = 0.14
-const STACK_OFFSET_Z = -0.18
-const WORD_GAP_COLS = 1.65
+const STACK_OFFSET_X = 0.16
+const STACK_OFFSET_Z = -0.2
 
 export function pickFormationLetter(random = Math.random) {
   const index = Math.floor(random() * FORMATION_LETTERS.length)
   return FORMATION_LETTERS[Math.max(0, Math.min(FORMATION_LETTERS.length - 1, index))]
 }
 
+export function formationTier(count) {
+  if (count >= BOLD_WORD_THRESHOLD) return 'choreography'
+  if (count >= FULL_WORD_THRESHOLD) return 'bleachers'
+  return 'single'
+}
+
 export function resolveFormationLabel(letter, count) {
   return count >= FULL_WORD_THRESHOLD ? 'DIFY' : letter
 }
 
-function projectGrid(col, row, centerCol, centerRow, stepX, stepZ, shear) {
-  const relRow = row - centerRow
-  const x = (col - centerCol) * stepX - relRow * shear
-  const z = relRow * stepZ
-  return { x, z }
-}
-
-function glyphCells(letter) {
-  const rows = GLYPHS[letter] || GLYPHS.D
+function singleGlyphCells(letter) {
+  const rows = GLYPHS_5[letter] || GLYPHS_5.D
   const rowCount = rows.length
   const colCount = rows[0].length
   const cells = []
-  // Fill strictly from top-left, left-to-right, row-by-row.
   for (let row = 0; row < rowCount; row++) {
     for (let col = 0; col < colCount; col++) {
       if (rows[row][col] === '#') cells.push({ col, row, localCol: col, localCols: colCount })
@@ -78,24 +118,29 @@ function glyphCells(letter) {
   return { cells, rowCount, colCount }
 }
 
-function fullWordCells() {
-  const rowCount = 5
+function wordCells(glyphSet, gapCols) {
+  const rowCount = glyphSet.D.length
   let colOffset = 0
-  const letterLayouts = FORMATION_LETTERS.map(ch => {
-    const rows = GLYPHS[ch]
+  const parts = FORMATION_LETTERS.map((ch, letterIdx) => {
+    const rows = glyphSet[ch]
     const width = rows[0].length
     const startCol = colOffset
-    colOffset += width + WORD_GAP_COLS
-    return { rows, width, startCol }
+    colOffset += width + gapCols
+    return { rows, width, startCol, letterIdx }
   })
-  const colCount = colOffset - WORD_GAP_COLS
+  const colCount = colOffset - gapCols
   const cells = []
-  // Fill full "DIFY" left-to-right from top-left row-by-row.
   for (let row = 0; row < rowCount; row++) {
-    for (const part of letterLayouts) {
+    for (const part of parts) {
       for (let localCol = 0; localCol < part.width; localCol++) {
         if (part.rows[row][localCol] === '#') {
-          cells.push({ col: part.startCol + localCol, row, localCol, localCols: part.width })
+          cells.push({
+            col: part.startCol + localCol,
+            row,
+            localCol,
+            localCols: part.width,
+            letterIdx: part.letterIdx
+          })
         }
       }
     }
@@ -103,63 +148,160 @@ function fullWordCells() {
   return { cells, rowCount, colCount }
 }
 
-function poseForLayer(cell, layer, isTopOfColumn) {
-  if (layer === 0) return { pose: isTopOfColumn ? 'stand' : 'base', tiltZ: 0 }
-  if (isTopOfColumn) {
+function singlePose(cell, layer, isTop) {
+  if (layer === 0) return { pose: isTop ? 'stand' : 'base', tiltZ: 0 }
+  if (isTop) {
     if (cell.row === 0) return { pose: 'cheer', tiltZ: 0 }
-    if (cell.localCol === 0) return { pose: 'wing-left', tiltZ: 0.12 }
-    if (cell.localCol === cell.localCols - 1) return { pose: 'wing-right', tiltZ: -0.12 }
+    if (cell.localCol === 0) return { pose: 'wing-left', tiltZ: 0.13 }
+    if (cell.localCol === cell.localCols - 1) return { pose: 'wing-right', tiltZ: -0.13 }
     return { pose: 'cheer', tiltZ: 0 }
   }
   return { pose: 'stack', tiltZ: 0 }
 }
 
-export function buildFormationSlots(letter, count) {
-  if (count <= 0) return []
-  const fullWord = count >= FULL_WORD_THRESHOLD
-  const { cells, colCount } = fullWord ? fullWordCells() : glyphCells(letter)
+// Tier 1 (< 38): Original single italic letter stacked wall with oblique camera.
+function buildSingleLetterSlots(letter, count) {
+  const { cells, rowCount, colCount } = singleGlyphCells(letter)
   const centerCol = (colCount - 1) / 2
-  const centerRow = 2
-  const stepX = fullWord ? 1.82 : STEP_X
-  const stepZ = fullWord ? 2.18 : STEP_Z
-  const shear = fullWord ? 0.68 : ITALIC_SHEAR
-  const baseScale = fullWord ? 0.92 : 0.98
-  const layerHeight = STACK_Y * (baseScale / 0.98)
-
+  const centerRow = (rowCount - 1) / 2
   const cellCount = cells.length
   const slots = []
 
-  // Continuously stack layer 0, layer 1, layer 2, ... directly onto the letter silhouette.
   for (let i = 0; i < count; i++) {
     const layer = Math.floor(i / cellCount)
-    const cellIndex = i % cellCount
-    const cell = cells[cellIndex]
-    const isTopOfColumn = i + cellCount >= count
-    const { x, z } = projectGrid(cell.col, cell.row, centerCol, centerRow, stepX, stepZ, shear)
-    const { pose, tiltZ } = poseForLayer(cell, layer, isTopOfColumn)
-    const scale = Math.max(0.84, baseScale - layer * 0.025)
+    const cell = cells[i % cellCount]
+    const isTop = i + cellCount >= count
+    const relRow = cell.row - centerRow
+    const x = (cell.col - centerCol) * SINGLE_STEP_X - relRow * SINGLE_SHEAR
+    const z = relRow * SINGLE_STEP_Z
+    const { pose, tiltZ } = singlePose(cell, layer, isTop)
+    const scale = Math.max(0.86, 0.98 - layer * 0.03)
 
     slots.push({
       x: x + layer * STACK_OFFSET_X,
-      y: 0.02 + layer * layerHeight,
+      y: 0.02 + layer * STACK_Y,
       z: z + layer * STACK_OFFSET_Z,
-      rotationY: 0.06,
+      rotationY: 0.08,
       tiltZ,
       scale,
       pose,
       layer,
+      tier: 'single',
       zone: layer === 0 ? 'letter-base' : 'letter-stack',
-      fullWord,
+      fullWord: false,
       col: cell.col,
       row: cell.row
     })
   }
-
   return slots
 }
 
+// Tier 2 (38..86): 5-tier stadium bleachers spelling crisp upright DIFY;
+// each upper row stands on a higher step so back rows are never occluded and every face stays clear.
+// Extra figures (> 38) add depth directly behind each bleacher step without blocking cutouts.
+function buildBleacherWordSlots(count) {
+  const { cells, rowCount, colCount } = wordCells(GLYPHS_5, 1.8)
+  const centerCol = (colCount - 1) / 2
+  const centerRow = (rowCount - 1) / 2
+  const stepX = 1.86
+  const stepZ = 2.35
+  const riseY = 2.3
+  const cellCount = cells.length
+  const slots = []
+
+  for (let i = 0; i < count; i++) {
+    const depthLayer = Math.floor(i / cellCount)
+    const cell = cells[i % cellCount]
+    const tierStep = (rowCount - 1) - cell.row
+    const x = (cell.col - centerCol) * stepX + depthLayer * 0.14
+    const y = 0.02 + tierStep * riseY + depthLayer * 0.42
+    const z = (cell.row - centerRow) * stepZ - depthLayer * 1.18
+    const isFront = depthLayer === 0
+    const pose = cell.row === 0 && isFront
+      ? 'cheer'
+      : (depthLayer > 0 ? 'cheer' : (cell.localCol === 0 ? 'wing-left' : cell.localCol === cell.localCols - 1 ? 'wing-right' : 'stand'))
+
+    slots.push({
+      x,
+      y,
+      z,
+      rotationY: 0,
+      tiltZ: 0,
+      scale: isFront ? 0.94 : 0.88,
+      pose,
+      layer: depthLayer,
+      tier: 'bleachers',
+      zone: isFront ? 'letter-base' : 'letter-stack',
+      fullWord: true,
+      hasPad: isFront,
+      padSize: [stepX * 0.92, 0.28, stepZ * 0.72],
+      col: cell.col,
+      row: cell.row
+    })
+  }
+  return slots
+}
+
+// Tier 3 (>= 87): High-precision 7-row bold DIFY stadium choreography formation on the ground plane
+// with soft glowing floor tiles; overflow adds a tight second row behind the strokes without muddying cutouts.
+function buildChoreographyWordSlots(count) {
+  const { cells, rowCount, colCount } = wordCells(GLYPHS_7_BOLD, 1.9)
+  const centerCol = (colCount - 1) / 2
+  const centerRow = (rowCount - 1) / 2
+  const stepX = 1.62
+  const stepZ = 2.15
+  const cellCount = cells.length
+  const slots = []
+
+  for (let i = 0; i < count; i++) {
+    const layer = Math.floor(i / cellCount)
+    const cell = cells[i % cellCount]
+    const x = (cell.col - centerCol) * stepX + layer * 0.12
+    // Subtle terraced rise on the choreography floor keeps faces readable even in telephoto top-down view.
+    const y = 0.02 + layer * 2.18
+    const z = (cell.row - centerRow) * stepZ - layer * 0.16
+    const isTop = i + cellCount >= count
+    const pose = layer > 0 ? 'cheer' : (isTop && cell.row === 0 ? 'cheer' : 'stand')
+
+    slots.push({
+      x,
+      y,
+      z,
+      rotationY: 0,
+      tiltZ: 0,
+      scale: layer === 0 ? 0.88 : 0.82,
+      pose,
+      layer,
+      tier: 'choreography',
+      zone: layer === 0 ? 'letter-base' : 'letter-stack',
+      fullWord: true,
+      hasPad: layer === 0,
+      padSize: [stepX * 0.94, 0.14, stepZ * 0.82],
+      col: cell.col,
+      row: cell.row
+    })
+  }
+  return slots
+}
+
+export function buildFormationSlots(letter, count) {
+  if (count <= 0) return []
+  const tier = formationTier(count)
+  if (tier === 'choreography') return buildChoreographyWordSlots(count)
+  if (tier === 'bleachers') return buildBleacherWordSlots(count)
+  return buildSingleLetterSlots(letter, count)
+}
+
 export function letterWallCapacity(letter) {
-  const { cells } = letter === 'DIFY' ? fullWordCells() : glyphCells(letter)
+  if (letter === 'DIFY-BOLD') {
+    const { cells } = wordCells(GLYPHS_7_BOLD, 1.9)
+    return { base: cells.length, total: cells.length * 2 }
+  }
+  if (letter === 'DIFY') {
+    const { cells } = wordCells(GLYPHS_5, 1.8)
+    return { base: cells.length, total: cells.length * 2 }
+  }
+  const { cells } = singleGlyphCells(letter)
   return { base: cells.length, total: cells.length * 2 }
 }
 

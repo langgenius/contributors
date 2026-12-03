@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  BOLD_WORD_THRESHOLD,
   buildFormationSlots,
   FORMATION_LETTERS,
+  formationTier,
   FULL_WORD_THRESHOLD,
   letterWallCapacity,
   pickFormationLetter,
@@ -66,20 +68,36 @@ test('italic human-wall letter fills from top-left and keeps stacking thicker wi
   }
 })
 
-test('reaching FULL_WORD_THRESHOLD unlocks the full stacked DIFY monument up to 126 contributors', () => {
+test('progressive DIFY tiers transition cleanly from single letter to bleachers (38..86) to bold choreography (87..126)', () => {
   assert.equal(FULL_WORD_THRESHOLD, 38)
-  assert.equal(resolveFormationLabel('D', 38), 'DIFY')
-  const cap = letterWallCapacity('DIFY')
-  assert.equal(cap.base, 38)
-  assert.equal(cap.total, 76)
+  assert.equal(BOLD_WORD_THRESHOLD, 87)
+  assert.equal(formationTier(16), 'single')
+  assert.equal(formationTier(50), 'bleachers')
+  assert.equal(formationTier(100), 'choreography')
+  assert.equal(resolveFormationLabel('D', 50), 'DIFY')
+  assert.equal(resolveFormationLabel('D', 100), 'DIFY')
 
-  const fullCrowd = buildFormationSlots('D', 126)
-  assert.equal(fullCrowd.length, 126)
-  assert.ok(fullCrowd.every(slot => slot.fullWord === true))
-  assert.equal(fullCrowd.filter(slot => slot.layer === 0).length, 38)
-  assert.equal(fullCrowd.filter(slot => slot.layer === 1).length, 38)
-  assert.equal(fullCrowd.filter(slot => slot.layer === 2).length, 38)
-  assert.equal(fullCrowd.filter(slot => slot.layer === 3).length, 12)
+  // Tier 2 (50 contributors): 5-tier stadium bleachers where upper rows stand strictly higher than lower rows.
+  const bleacherSlots = buildFormationSlots('D', 50)
+  assert.equal(bleacherSlots.length, 50)
+  assert.ok(bleacherSlots.every(slot => slot.tier === 'bleachers' && slot.fullWord === true))
+  const row0 = bleacherSlots.find(s => s.layer === 0 && s.row === 0)
+  const row4 = bleacherSlots.find(s => s.layer === 0 && s.row === 4)
+  assert.ok(row0.y > row4.y + 8, 'top bleacher row should rise cleanly above ground row')
+  assert.equal(bleacherSlots.filter(s => s.hasPad).length, 38)
+
+  // Tier 3 (100 and 126 contributors): 7-row bold choreography DIFY with 87 base floor pads.
+  const choreo100 = buildFormationSlots('D', 100)
+  assert.equal(choreo100.length, 100)
+  assert.ok(choreo100.every(slot => slot.tier === 'choreography' && slot.fullWord === true))
+  assert.equal(choreo100.filter(s => s.hasPad).length, 87)
+  assert.equal(choreo100.filter(s => s.layer === 0).length, 87)
+  assert.equal(choreo100.filter(s => s.layer === 1).length, 13)
+
+  const choreo126 = buildFormationSlots('D', 126)
+  assert.equal(choreo126.length, 126)
+  assert.equal(choreo126.filter(s => s.layer === 0).length, 87)
+  assert.equal(choreo126.filter(s => s.layer === 1).length, 39)
 })
 
 test('snake caps active arena figures and seats overflow outside the fence as cheering spectators', () => {

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { makeFigure, makeVinylMaterial } from './figurine.js'
-import { buildFormationSlots, formationBounds, pickFormationLetter, PLAZA_CAPACITY, resolveFormationLabel } from './plaza-formation.js'
+import { buildFormationSlots, formationBounds, formationTier, pickFormationLetter, PLAZA_CAPACITY, resolveFormationLabel } from './plaza-formation.js'
 import { createPlazaSnake, DIRECTIONS, gridToWorld, SNAKE_GRID } from './plaza-snake.js'
 
 const shadowSize = 32
@@ -210,12 +210,27 @@ export function createPlaza(node, callbacks = {}) {
   scene.fog = new T.Fog(0x303d9c, 36, 102)
   lightScene(scene, 0x8193ee)
 
-  const camera = new T.PerspectiveCamera(41, 1, 0.1, 150)
+  const camera = new T.PerspectiveCamera(41, 1, 0.5, 420)
   const crowd = new T.Group()
   const shadowGeo = new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2)
   const shadow = new T.InstancedMesh(shadowGeo, contactShadow(0x14186d, 0.48), PLAZA_CAPACITY)
   shadow.count = 0
   shadow.frustumCulled = false
+
+  // Glowing bleacher steps (Tier 2) and choreography floor tiles (Tier 3) that frame the DIFY silhouette.
+  const padGeo = new T.BoxGeometry(1, 1, 1)
+  const padMat = new T.MeshStandardMaterial({
+    color: 0xcfe0ff,
+    emissive: 0x4b74ff,
+    emissiveIntensity: 0.45,
+    roughness: 0.4,
+    transparent: true,
+    opacity: 0.52
+  })
+  const stagePads = new T.InstancedMesh(padGeo, padMat, PLAZA_CAPACITY)
+  stagePads.count = 0
+  stagePads.visible = false
+  stagePads.frustumCulled = false
 
   const spotlight = new T.Mesh(
     new T.RingGeometry(0.76, 1.04, 48).rotateX(-Math.PI / 2),
@@ -260,7 +275,7 @@ export function createPlaza(node, callbacks = {}) {
   const focusedHero = new T.Group()
   focusedHero.visible = false
   const arena = createArenaOverlay(SNAKE_GRID)
-  scene.add(arena.group, crowd, shadow, spotlight, spotlightBeam, focusedHero, beacon, headArrow)
+  scene.add(arena.group, stagePads, crowd, shadow, spotlight, spotlightBeam, focusedHero, beacon, headArrow)
 
   let viewportWidth = 1
   let viewportHeight = 1
@@ -299,41 +314,71 @@ export function createPlaza(node, callbacks = {}) {
   const tempColor = new T.Color()
   const hiddenMatrix = new T.Matrix4().makeScale(0, 0, 0)
 
-  // Pure 6-o'clock high sky view looking straight down onto the italic DIFY wall:
-  // keeps the horizontal DIFY banner level and centered while preserving italic slant and stacked depth.
-  const camDir = new T.Vector3(0, 0.84, 0.54).normalize()
+  const singleCamDir = new T.Vector3(0.24, 0.62, 0.75).normalize()
+  const bleacherCamDir = new T.Vector3(0, 0.34, 0.94).normalize()
+  const choreoCamDir = new T.Vector3(0, 0.88, 0.47).normalize()
+  const gameCamDir = new T.Vector3(0, 0.82, 0.57).normalize()
   let hasCameraPosition = false
 
   function formationCamera(narrow) {
-    // Fit the full formation (from 1 figure up to 126-figure stacked DIFY monument) cleanly in frame.
-    const fov = narrow ? 44 : 40
+    const tier = formationTier(displayEntries.length)
     const aspect = viewportWidth / Math.max(1, viewportHeight)
+    const bounds = formationBounds(formationSlots)
+
+    let fov
+    let dir
+    let halfW
+    let projectedHalfV
+    let lookX = bounds.centerX
+    let lookY = bounds.maxY * 0.36
+    let lookZ = bounds.centerZ + 0.35
+
+    if (tier === 'bleachers') {
+      // Tier 2 (38..86): Telephoto low-distortion stadium front view looking at 5 rising bleacher tiers.
+      fov = narrow ? 24 : 20
+      dir = bleacherCamDir
+      halfW = bounds.spanX * 0.5 + 1.0
+      const halfY = bounds.maxY * 0.5 + 0.6
+      projectedHalfV = halfY * 0.94 + bounds.spanZ * 0.17
+      lookY = bounds.maxY * 0.48
+      lookZ = bounds.centerZ
+    } else if (tier === 'choreography') {
+      // Tier 3 (>= 87): Telephoto near-orthographic aerial view of the 7-row bold DIFY floor formation.
+      fov = narrow ? 22 : 18
+      dir = choreoCamDir
+      halfW = bounds.spanX * 0.5 + 1.0
+      projectedHalfV = (bounds.spanZ * 0.5 + 1.0) * 0.88 + bounds.maxY * 0.42
+      lookY = bounds.maxY * 0.22
+      lookZ = bounds.centerZ + 0.45
+    } else {
+      // Tier 1 (< 38): Classic oblique 3D vinyl collectible view for single italic stacked letter.
+      fov = narrow ? 44 : 40
+      dir = singleCamDir
+      halfW = bounds.spanX * 0.5 + 1.1
+      projectedHalfV = (bounds.spanZ * 0.5 + 1.1) * 0.66 + bounds.maxY * 0.44
+      lookX = bounds.centerX + 0.15
+      lookY = bounds.maxY * 0.26
+      lookZ = bounds.centerZ + 0.65
+    }
+
     const tanV = Math.tan((fov * Math.PI) / 360)
     const tanH = tanV * Math.max(0.65, aspect)
-    const bounds = formationBounds(formationSlots)
-    const halfW = bounds.spanX * 0.5 + 1.1
-    const halfD = bounds.spanZ * 0.5 + 1.1
-    const projectedHalfV = halfD * 0.84 + bounds.maxY * 0.54
     const distX = (halfW * 1.14) / tanH
     const distY = (projectedHalfV * 1.2) / tanV
-    let dist = Math.max(16, distX, distY)
+    let dist = Math.max(tier === 'single' ? 15.5 : 32, distX, distY)
 
-    let lookX = bounds.centerX
-    let lookY = bounds.maxY * 0.28
-    let lookZ = bounds.centerZ + 0.55
-
-    // Gently focus toward the highlighted contributor so they are effortless to spot even in a 126-person crowd.
+    // Gently focus toward the highlighted contributor so they stand out in any crowd size.
     if (mode === 'formation' && focusedIndex >= 0 && formationSlots[focusedIndex]) {
       const slot = formationSlots[focusedIndex]
-      const focusWeight = displayEntries.length > 24 ? 0.46 : 0.26
+      const focusWeight = tier === 'single' ? 0.25 : 0.45
       lookX = lerp(lookX, slot.x, focusWeight)
       lookY = lerp(lookY, slot.y + 1.5, focusWeight * 0.8)
       lookZ = lerp(lookZ, slot.z, focusWeight)
-      dist *= displayEntries.length > 36 ? 0.72 : 0.88
+      dist *= tier === 'single' ? 0.9 : 0.74
     }
 
     const look = new T.Vector3(lookX, lookY, lookZ)
-    const pos = look.clone().addScaledVector(camDir, dist)
+    const pos = look.clone().addScaledVector(dir, dist)
     return { pos, look, fov, dist }
   }
 
@@ -347,9 +392,8 @@ export function createPlaza(node, callbacks = {}) {
     const halfW = (SNAKE_GRID.cols * SNAKE_GRID.cellSize) * 0.5 + pad
     const halfD = (SNAKE_GRID.rows * SNAKE_GRID.cellSize) * 0.5 + pad
     const dist = Math.max((halfW * 1.08) / tanH, (halfD * 1.14) / tanV, 33)
-    const gameDir = new T.Vector3(0, 0.82, 0.57).normalize()
     const look = new T.Vector3(0, 0, 0.85)
-    const pos = look.clone().addScaledVector(gameDir, dist)
+    const pos = look.clone().addScaledVector(gameCamDir, dist)
     return { pos, look, fov, dist }
   }
 
@@ -375,8 +419,8 @@ export function createPlaza(node, callbacks = {}) {
     camera.lookAt(cameraLook)
     camera.updateProjectionMatrix()
     const currentDist = cameraPos.distanceTo(cameraLook)
-    scene.fog.near = Math.max(28, currentDist * 1.18)
-    scene.fog.far = Math.max(96, currentDist * 3.2)
+    scene.fog.near = Math.max(28, currentDist * 1.25)
+    scene.fog.far = Math.max(120, currentDist * 3.4)
   }
 
   function frame(width, height) {
@@ -415,6 +459,21 @@ export function createPlaza(node, callbacks = {}) {
     activeBatch.material.dispose()
     crowd.remove(activeBatch.group)
     activeBatch = null
+  }
+
+  function updateStagePads() {
+    let padCount = 0
+    for (let i = 0; i < formationSlots.length; i++) {
+      const slot = formationSlots[i]
+      if (!slot.hasPad || !slot.padSize) continue
+      const [pw, ph, pd] = slot.padSize
+      shadowMatrix.makeScale(pw, ph, pd)
+      shadowMatrix.setPosition(slot.x, slot.y - ph * 0.5, slot.z)
+      stagePads.setMatrixAt(padCount++, shadowMatrix)
+    }
+    stagePads.count = padCount
+    stagePads.instanceMatrix.needsUpdate = true
+    stagePads.visible = padCount > 0 && mode === 'formation'
   }
 
   function rebuildFocusedHero() {
@@ -517,6 +576,12 @@ export function createPlaza(node, callbacks = {}) {
 
     if (!useHeroOverlay) focusedHero.visible = false
     applySpotlightDimming()
+
+    stagePads.visible = stagePads.count > 0 && (mode === 'formation' || mode === 'returning')
+    if (stagePads.visible) {
+      const returnFade = mode === 'returning' ? transitionProgress : 1
+      padMat.opacity = lerp(0.5, 0.16, focusDim) * returnFade
+    }
 
     for (const mesh of activeBatch.meshes) mesh.instanceMatrix.needsUpdate = true
     shadow.count = actorStates.length
@@ -872,6 +937,8 @@ export function createPlaza(node, callbacks = {}) {
       actorStates.length = 0
       shadow.count = 0
       shadow.instanceMatrix.needsUpdate = true
+      stagePads.count = 0
+      stagePads.visible = false
       spotlight.visible = false
       spotlightBeam.visible = false
       focusedHero.visible = false
@@ -890,6 +957,7 @@ export function createPlaza(node, callbacks = {}) {
     crowd.add(activeBatch.group)
     lastColorDim = -1
     lastColorFocus = -2
+    updateStagePads()
     rebuildFocusedHero()
     if (reducedMotion) focusDim = focusedIndex >= 0 ? 1 : 0
 
