@@ -83,7 +83,20 @@ function material(color) {
   return materials.get(color)
 }
 
-export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) {
+export const figurePoses = ['stand', 'base', 'stack', 'wing-left', 'wing-right', 'cheer']
+
+function poseArm(pose, side) {
+  switch (pose) {
+    case 'base': return { angle: 2.36, z: 0.05, legSpread: 0.055 }
+    case 'stack': return { angle: 1.46, z: 0.02, legSpread: 0.02 }
+    case 'wing-left': return side < 0 ? { angle: 2.58, z: 0.05, legSpread: 0.03 } : { angle: 0.62, z: 0.08, legSpread: 0.03 }
+    case 'wing-right': return side > 0 ? { angle: 2.58, z: 0.05, legSpread: 0.03 } : { angle: 0.62, z: 0.08, legSpread: 0.03 }
+    case 'cheer': return { angle: 2.66, z: 0.06, legSpread: 0.015 }
+    default: return null
+  }
+}
+
+export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 'stand' } = {}) {
   const figure = new T.Group()
   const skin = partColor(fig, 'skin')
   const dye = partColor(fig, 'hair')
@@ -170,16 +183,34 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) 
 
   const eyeSizes = [[0.095, 0.128, 0.085], [0.119, 0.137, 0.09], [0.119, 0.054, 0.08], [0.115, 0.06, 0.081], [0.11, 0.148, 0.087], [0.141, 0.141, 0.083]]
   for (const s of sides) {
-    const armPoses = [[0.57, 1.36, 0.00, 0.27], [0.67, 1.50, 0.04, 0.58], [0.56, 1.39, 0.19, -0.22], [0.59, 1.46, 0.07, 0.35], [0.60, 1.41, -0.10, 0.48]]
-    const [ax, ay, az, angle] = armPoses[fig.arms]
-    const handX = ax + Math.sin(angle) * 0.28
-    blob(dark, s * 0.246, legBottom + legHeight, 0, 0.243, legHeight, 0.255, s * 0.06)
-    blob(dark, s * 0.271, 0.45, -0.028, 0.115, 0.27, 0.13)
-    blob(arms, s * (ax + 0.26) / 2, ay + 0.12, az * 0.60, (ax - 0.26) / 2 + 0.12, 0.153, 0.158, s * angle * 0.18)
-    const fittedArm = external('arms', arms, [s * ax, ay + 0.067, az], [0.21, 0.35, 0.23], [0, 0, s * angle], s)
-    blob(arms, s * ax, ay + 0.10, az, ...(fittedArm ? [0.166, 0.305, 0.175] : [0.22, 0.39, 0.24]), s * angle)
-    blob(skin, s * handX, ay - (fig.arms === 4 && fittedArm ? 0.30 : 0.25), az + 0.012, 0.145, 0.17, 0.147, s * angle)
-    const foot = [s * 0.282, shoeFloor + sy, 0.12]
+    const custom = poseArm(pose, s)
+    const spread = custom?.legSpread || 0
+    blob(dark, s * (0.246 + spread * 0.5), legBottom + legHeight, 0, 0.243, legHeight, 0.255, s * (0.06 + spread * 1.4))
+    blob(dark, s * (0.271 + spread), 0.45, -0.028, 0.115, 0.27, 0.13)
+    if (custom) {
+      const { angle, z: az } = custom
+      const sin = Math.sin(angle)
+      const cos = Math.cos(angle)
+      const shoulderX = 0.45
+      const shoulderY = 1.56
+      const ax = shoulderX + sin * 0.22
+      const ay = shoulderY - cos * 0.22
+      const handX = shoulderX + sin * 0.52
+      const handY = shoulderY - cos * 0.52
+      blob(arms, s * (shoulderX + ax) / 2, (shoulderY + ay) / 2, az * 0.5, 0.175, 0.165, 0.165, s * angle * 0.35)
+      const fittedArm = external('arms', arms, [s * ax, ay - 0.03, az], [0.21, 0.35, 0.23], [0, 0, s * angle], s)
+      blob(arms, s * ax, ay, az, ...(fittedArm ? [0.166, 0.305, 0.175] : [0.22, 0.39, 0.24]), s * angle)
+      blob(skin, s * handX, handY, az + 0.012, 0.145, 0.17, 0.147, s * angle)
+    } else {
+      const armPoses = [[0.57, 1.36, 0.00, 0.27], [0.67, 1.50, 0.04, 0.58], [0.56, 1.39, 0.19, -0.22], [0.59, 1.46, 0.07, 0.35], [0.60, 1.41, -0.10, 0.48]]
+      const [ax, ay, az, angle] = armPoses[fig.arms]
+      const handX = ax + Math.sin(angle) * 0.28
+      blob(arms, s * (ax + 0.26) / 2, ay + 0.12, az * 0.60, (ax - 0.26) / 2 + 0.12, 0.153, 0.158, s * angle * 0.18)
+      const fittedArm = external('arms', arms, [s * ax, ay + 0.067, az], [0.21, 0.35, 0.23], [0, 0, s * angle], s)
+      blob(arms, s * ax, ay + 0.10, az, ...(fittedArm ? [0.166, 0.305, 0.175] : [0.22, 0.39, 0.24]), s * angle)
+      blob(skin, s * handX, ay - (fig.arms === 4 && fittedArm ? 0.30 : 0.25), az + 0.012, 0.145, 0.17, 0.147, s * angle)
+    }
+    const foot = [s * (0.282 + spread), shoeFloor + sy, 0.12]
     if (!external('shoes', shoeColor, foot, [sx, sy, sz], [0, s * 0.095, 0], s)) {
       blob(shoeColor, ...foot, sx, sy, sz)
       blob(fig.shoes === 0 ? '#c3bdf4' : rubber, foot[0], shoeFloor + 0.053, 0.14, sx, 0.053, sz * 0.93)

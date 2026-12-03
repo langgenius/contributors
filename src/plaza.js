@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { makeFigure, makeVinylMaterial } from './figurine.js'
+import { buildFormationSlots, formationSpan, pickFormationLetter, PLAZA_CAPACITY } from './plaza-formation.js'
+import { createPlazaSnake, DIRECTIONS, gridToWorld, SNAKE_GRID } from './plaza-snake.js'
 
-const plazaCapacity = 126
 const shadowSize = 32
 const shadowPixels = new Uint8Array(shadowSize * shadowSize * 4)
 for (let i = 0; i < shadowSize * shadowSize; i++) {
@@ -16,7 +17,7 @@ shadowTexture.minFilter = T.LinearFilter
 shadowTexture.needsUpdate = true
 
 export function visiblePlazaEntries(entries, focusedLogin) {
-  const visible = entries.slice(0, plazaCapacity)
+  const visible = entries.slice(0, PLAZA_CAPACITY)
   const focused = entries.find(entry => entry.login === focusedLogin)
   if (focused) {
     const index = visible.indexOf(focused)
@@ -31,32 +32,6 @@ export function visiblePlazaEntries(entries, focusedLogin) {
 
 export function contactShadow(color, opacity) {
   return new T.MeshBasicMaterial({ color, opacity, alphaMap: shadowTexture, transparent: true, depthWrite: false })
-}
-
-function seeded(seed) {
-  let state = seed >>> 0
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0
-    return state / 4294967296
-  }
-}
-
-function crowdSlots(count, columns) {
-  const rows = Math.ceil(count / columns)
-  const random = seeded(30917)
-  return Array.from({ length: rows }, (_, row) => {
-    const length = Math.floor(count / rows) + Number(row < count % rows)
-    return Array.from({ length }, (_, column) => {
-      const offset = column - (length - 1) / 2
-      return {
-        offset,
-        x: offset * 2.62 + (row % 2 ? 0.32 : 0),
-        z: -row * 6.4,
-        scale: 0.94 + random() * 0.12,
-        rotation: (random() - 0.5) * 0.46
-      }
-    }).sort((a, b) => Math.abs(a.offset) - Math.abs(b.offset))
-  }).flat()
 }
 
 export function lightScene(scene, lower = 0xb0b6ee) {
@@ -89,29 +64,6 @@ export function mountRenderer(node, scene, camera, onSize) {
   return { renderer, render }
 }
 
-function batch(figures) {
-  const pool = new Map()
-  for (const figure of figures) {
-    figure.updateMatrixWorld(true)
-    figure.traverse(child => {
-      if (!child.isMesh) return
-      if (!pool.has(child.geometry)) pool.set(child.geometry, [])
-      pool.get(child.geometry).push(child)
-    })
-  }
-  const group = new T.Group()
-  const material = makeVinylMaterial(0xffffff)
-  for (const [geo, children] of pool) {
-    const instanced = new T.InstancedMesh(geo, material, children.length)
-    children.forEach((child, index) => {
-      instanced.setMatrixAt(index, child.matrixWorld)
-      instanced.setColorAt(index, child.material.color)
-    })
-    group.add(instanced)
-  }
-  return group
-}
-
 export function framePlazaCamera(camera, bounds, width, height, bottomInset = 0) {
   const aspect = width / height
   const topPadding = height * 0.15
@@ -127,90 +79,706 @@ export function framePlazaCamera(camera, bounds, width, height, bottomInset = 0)
   camera.updateProjectionMatrix()
 }
 
-export function createPlaza(node) {
-  const scene = new T.Scene()
-  scene.fog = new T.Fog(0x4652d2, 18, 56)
-  lightScene(scene, 0x8193ee)
-  const camera = new T.OrthographicCamera(-3, 3, 3, -3, 0.1, 500)
-  camera.position.set(0.8, 8.6, 12)
-  camera.lookAt(0, 0, 0)
-  camera.updateMatrixWorld()
-  const shadowGeo = new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2)
-  const shadow = new T.InstancedMesh(shadowGeo, contactShadow(0x1a1b79, 0.51), plazaCapacity)
-  shadow.count = 0
-  const matrix = new T.Matrix4()
-  const crowd = new T.Group()
-  const spotlight = new T.Mesh(
-    new T.RingGeometry(0.69, 0.87, 48).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0xcbd4ff, side: T.DoubleSide })
-  )
-  spotlight.scale.set(1.12, 1, 0.81)
-  spotlight.visible = false
-  scene.add(crowd, shadow, spotlight)
-  const featuredLabel = node.querySelector('.featured-label')
-  const bounds = new T.Box3()
-  const box = new T.Box3()
-  const corner = new T.Vector3()
-  let visible = []
-  let focused
-  let columns
+function easeOutCubic(t) {
+  return 1 - (1 - t) ** 3
+}
 
-  function place(nextColumns) {
-    const previous = crowd.children[0]
-    if (previous) {
-      previous.children.forEach(mesh => mesh.dispose())
-      previous.children[0]?.material.dispose()
-      crowd.remove(previous)
-    }
-    spotlight.visible = false
-    bounds.makeEmpty()
-    const placements = crowdSlots(visible.length, nextColumns)
-    const figures = visible.map((entry, index) => {
-      const { x, z, scale, rotation } = placements[index]
-      const selected = entry === focused
-      const model = makeFigure(entry.figure)
-      model.position.set(x, 0.02, z)
-      model.rotation.y = selected ? 0.10 : rotation
-      model.scale.setScalar(scale * (selected && visible.length > 1 ? 1.18 : 1))
-      box.setFromObject(model)
-      for (const a of [box.min.x, box.max.x]) for (const b of [box.min.y, box.max.y]) for (const c of [box.min.z, box.max.z]) {
-        bounds.expandByPoint(corner.set(a, b, c).applyMatrix4(camera.matrixWorldInverse))
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t
+}
+
+function lerpAngle(a, b, t) {
+  let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI
+  if (diff < -Math.PI) diff += Math.PI * 2
+  return a + diff * t
+}
+
+function buildDynamicBatch(models) {
+  const pool = new Map()
+  const actorParts = models.map(() => [])
+
+  models.forEach((model, actorIndex) => {
+    model.updateMatrixWorld(true)
+    model.traverse(child => {
+      if (!child.isMesh) return
+      let bucket = pool.get(child.geometry)
+      if (!bucket) {
+        bucket = []
+        pool.set(child.geometry, bucket)
       }
-      matrix.makeScale(1.16 * scale, 1, 0.84 * scale)
-      matrix.setPosition(x, 0.011, z)
-      shadow.setMatrixAt(index, matrix)
-      if (selected) {
-        spotlight.position.set(x, 0.015, z)
-        spotlight.visible = true
-      }
-      return model
+      const instanceId = bucket.length
+      const localMatrix = child.matrixWorld.clone()
+      bucket.push({ color: child.material.color.clone(), localMatrix })
+      actorParts[actorIndex].push({ geometry: child.geometry, instanceId, localMatrix })
     })
-    shadow.count = figures.length
-    shadow.instanceMatrix.needsUpdate = true
-    shadow.computeBoundingSphere()
-    if (figures.length) crowd.add(batch(figures))
-    columns = nextColumns
+  })
+
+  const group = new T.Group()
+  const material = makeVinylMaterial(0xffffff)
+  const meshes = new Map()
+  for (const [geometry, items] of pool) {
+    const instanced = new T.InstancedMesh(geometry, material, items.length)
+    instanced.frustumCulled = false
+    items.forEach((item, index) => {
+      instanced.setMatrixAt(index, item.localMatrix)
+      instanced.setColorAt(index, item.color)
+    })
+    instanced.instanceMatrix.needsUpdate = true
+    if (instanced.instanceColor) instanced.instanceColor.needsUpdate = true
+    group.add(instanced)
+    meshes.set(geometry, instanced)
+  }
+
+  const actorRefs = actorParts.map(parts => parts.map(part => ({
+    instanced: meshes.get(part.geometry),
+    instanceId: part.instanceId,
+    localMatrix: part.localMatrix
+  })))
+
+  return { group, meshes: [...meshes.values()], material, actorRefs }
+}
+
+function createArenaOverlay(grid) {
+  const group = new T.Group()
+  const width = grid.cols * grid.cellSize
+  const depth = grid.rows * grid.cellSize
+  const halfW = width / 2
+  const halfD = depth / 2
+
+  const gridPoints = []
+  for (let c = 0; c <= grid.cols; c++) {
+    const x = -halfW + c * grid.cellSize
+    gridPoints.push(x, 0.02, -halfD, x, 0.02, halfD)
+  }
+  for (let r = 0; r <= grid.rows; r++) {
+    const z = -halfD + r * grid.cellSize
+    gridPoints.push(-halfW, 0.02, z, halfW, 0.02, z)
+  }
+  const gridGeo = new T.BufferGeometry()
+  gridGeo.setAttribute('position', new T.Float32BufferAttribute(gridPoints, 3))
+  const gridMat = new T.LineBasicMaterial({ color: 0x9bb3ff, transparent: true, opacity: 0 })
+  const gridLines = new T.LineSegments(gridGeo, gridMat)
+  group.add(gridLines)
+
+  const wallHeight = 0.56
+  const wallThickness = 0.22
+  const wallMat = new T.MeshStandardMaterial({
+    color: 0x99b8ff,
+    emissive: 0x3b66ff,
+    emissiveIntensity: 0.75,
+    roughness: 0.35,
+    transparent: true,
+    opacity: 0
+  })
+  const north = new T.Mesh(new T.BoxGeometry(width + wallThickness * 2, wallHeight, wallThickness), wallMat)
+  north.position.set(0, wallHeight / 2, -halfD - wallThickness / 2)
+  const south = new T.Mesh(new T.BoxGeometry(width + wallThickness * 2, wallHeight, wallThickness), wallMat)
+  south.position.set(0, wallHeight / 2, halfD + wallThickness / 2)
+  const west = new T.Mesh(new T.BoxGeometry(wallThickness, wallHeight, depth), wallMat)
+  west.position.set(-halfW - wallThickness / 2, wallHeight / 2, 0)
+  const east = new T.Mesh(new T.BoxGeometry(wallThickness, wallHeight, depth), wallMat)
+  east.position.set(halfW + wallThickness / 2, wallHeight / 2, 0)
+  group.add(north, south, west, east)
+
+  group.visible = false
+  return {
+    group,
+    setOpacity(value, danger = false) {
+      group.visible = value > 0.01
+      gridMat.opacity = value * 0.22
+      wallMat.opacity = value * 0.92
+      if (danger) {
+        wallMat.color.setHex(0xff7b9c)
+        wallMat.emissive.setHex(0xe32652)
+      } else {
+        wallMat.color.setHex(0x99b8ff)
+        wallMat.emissive.setHex(0x3b66ff)
+      }
+    }
+  }
+}
+
+export function createPlaza(node, callbacks = {}) {
+  const letter = pickFormationLetter()
+  const scene = new T.Scene()
+  scene.fog = new T.Fog(0x303d9c, 36, 102)
+  lightScene(scene, 0x8193ee)
+
+  const camera = new T.PerspectiveCamera(41, 1, 0.1, 150)
+  const crowd = new T.Group()
+  const shadowGeo = new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2)
+  const shadow = new T.InstancedMesh(shadowGeo, contactShadow(0x14186d, 0.48), PLAZA_CAPACITY)
+  shadow.count = 0
+  shadow.frustumCulled = false
+
+  const spotlight = new T.Mesh(
+    new T.RingGeometry(0.76, 1.04, 48).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0xffe484, side: T.DoubleSide, transparent: true, opacity: 0.95 })
+  )
+  spotlight.visible = false
+
+  const beaconMat = new T.MeshStandardMaterial({
+    color: 0xffe066,
+    emissive: 0xff9f1c,
+    emissiveIntensity: 0.55,
+    roughness: 0.28
+  })
+  const beacon = new T.Mesh(new T.OctahedronGeometry(0.46, 0), beaconMat)
+  beacon.scale.set(0.78, 1.25, 0.78)
+  beacon.visible = false
+
+  const arrowShape = new T.Shape()
+  arrowShape.moveTo(0, 0.52)
+  arrowShape.lineTo(0.36, -0.22)
+  arrowShape.lineTo(0, -0.06)
+  arrowShape.lineTo(-0.36, -0.22)
+  arrowShape.closePath()
+  const arrowGeo = new T.ShapeGeometry(arrowShape).rotateX(Math.PI / 2)
+  const headArrow = new T.Mesh(arrowGeo, new T.MeshBasicMaterial({ color: 0xffe066, side: T.DoubleSide }))
+  headArrow.visible = false
+
+  const arena = createArenaOverlay(SNAKE_GRID)
+  scene.add(arena.group, crowd, shadow, spotlight, beacon, headArrow)
+
+  let viewportWidth = 1
+  let viewportHeight = 1
+  let activeBatch = null
+  let displayEntries = []
+  let formationSlots = []
+  let focusedIndex = -1
+  let mode = 'formation' // 'formation' | 'scattering' | 'playing' | 'gameover' | 'returning'
+  let transitionProgress = 0
+  let transitionStarts = []
+  let snakeEngine = null
+  let lastCaughtLogin = ''
+  let lastHudEmit = 0
+  let animTime = 0
+  let rafId = 0
+  let lastFrameTs = 0
+  const reducedMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)').matches : false
+
+  const actorStates = []
+  const tempPos = new T.Vector3()
+  const tempEuler = new T.Euler(0, 0, 0, 'YXZ')
+  const tempQuat = new T.Quaternion()
+  const tempScale = new T.Vector3()
+  const actorMatrix = new T.Matrix4()
+  const combinedMatrix = new T.Matrix4()
+  const shadowMatrix = new T.Matrix4()
+  const cameraPos = new T.Vector3()
+  const cameraLook = new T.Vector3()
+  const targetCamPos = new T.Vector3()
+  const targetCamLook = new T.Vector3()
+  const projectVec = new T.Vector3()
+
+  function formationCamera(narrow) {
+    // Auto-fit oblique top-down framing to the current contributor count (from 1 to 126).
+    const span = formationSpan(formationSlots)
+    const distScale = Math.max(0.74, Math.min(1.55, span.radius / 9.2)) * (narrow ? 1.2 : 1)
+    const pos = new T.Vector3(
+      span.centerX + 4.4 * distScale,
+      11.8 * distScale + span.maxY * 0.25,
+      span.centerZ + 15.8 * distScale
+    )
+    const look = new T.Vector3(span.centerX + 0.15, span.maxY * 0.26, span.centerZ + 0.65)
+    return { pos, look, fov: narrow ? 44 : 40 }
+  }
+
+  function gameCamera(narrow) {
+    const pos = narrow ? new T.Vector3(0, 36.2, 25.0) : new T.Vector3(0, 29.8, 21.0)
+    const look = new T.Vector3(0, 0, 1.0)
+    return { pos, look, fov: narrow ? 47 : 44 }
+  }
+
+  function syncCamera(immediate = false, dt = 0.016) {
+    const narrow = viewportWidth < 520
+    const useGame = mode === 'scattering' || mode === 'playing' || mode === 'gameover'
+    const goal = useGame ? gameCamera(narrow) : formationCamera(narrow)
+    targetCamPos.copy(goal.pos)
+    targetCamLook.copy(goal.look)
+    if (immediate) {
+      cameraPos.copy(targetCamPos)
+      cameraLook.copy(targetCamLook)
+      camera.fov = goal.fov
+    } else {
+      const rate = 1 - Math.exp(-6.5 * dt)
+      cameraPos.lerp(targetCamPos, rate)
+      cameraLook.lerp(targetCamLook, rate)
+      camera.fov = lerp(camera.fov, goal.fov, rate)
+    }
+    camera.aspect = viewportWidth / Math.max(1, viewportHeight)
+    camera.position.copy(cameraPos)
+    camera.lookAt(cameraLook)
+    camera.updateProjectionMatrix()
   }
 
   function frame(width, height) {
-    const count = visible.length
-    const aspect = width / height
-    const nextColumns = count <= 3 ? Math.max(1, count)
-      : Math.min(Math.ceil(count / 2), Math.max(2, Math.round(Math.sqrt(count * aspect * 1.45))))
-    if (columns !== nextColumns) place(nextColumns)
-    if (bounds.isEmpty()) return
-    const bottomInset = featuredLabel?.offsetHeight ? height - featuredLabel.offsetTop + 8 : 0
-    framePlazaCamera(camera, bounds, width, height, bottomInset)
-    scene.fog.near = -bounds.min.z * 0.76
-    scene.fog.far = -bounds.min.z * 2.35
+    viewportWidth = width
+    viewportHeight = height
+    syncCamera(true)
   }
 
-  const { render } = mountRenderer(node, scene, camera, frame)
-  return function updateFeatured(entries, focusedLogin) {
-    focused = entries.find(entry => entry.login === focusedLogin)
-    visible = visiblePlazaEntries(entries, focusedLogin)
-    columns = undefined
-    if (node.clientWidth && node.clientHeight) frame(node.clientWidth, node.clientHeight)
+  const { renderer, render } = mountRenderer(node, scene, camera, frame)
+
+  function emitState(force = false) {
+    if (!callbacks.onStateChange) return
+    const now = performance.now()
+    if (!force && now - lastHudEmit < 90) return
+    lastHudEmit = now
+    const snap = snakeEngine?.getSnapshot()
+    const focused = focusedIndex >= 0 ? displayEntries[focusedIndex] : null
+    callbacks.onStateChange({
+      letter,
+      mode,
+      focusedLogin: focused?.login || null,
+      elapsed: snap?.elapsed || 0,
+      length: snap?.length || (focused ? 1 : 0),
+      caughtCount: snap?.caughtCount || 0,
+      remainingFree: snap?.remainingFree ?? Math.max(0, displayEntries.length - 1),
+      endReason: snap?.endReason || null,
+      roamingActive: snap ? Number.isFinite(snap.roamInterval) : false,
+      lastCaughtLogin
+    })
+  }
+
+  function disposeBatch() {
+    if (!activeBatch) return
+    activeBatch.meshes.forEach(mesh => mesh.dispose())
+    activeBatch.material.dispose()
+    crowd.remove(activeBatch.group)
+    activeBatch = null
+  }
+
+  function writeTransforms() {
+    if (!activeBatch) return
+    const refs = activeBatch.actorRefs
+    for (let i = 0; i < actorStates.length; i++) {
+      const st = actorStates[i]
+      tempPos.set(st.x, st.y + st.hop, st.z)
+      tempEuler.set(st.tiltX, st.yaw, st.tiltZ)
+      tempQuat.setFromEuler(tempEuler)
+      tempScale.setScalar(st.scale)
+      actorMatrix.compose(tempPos, tempQuat, tempScale)
+
+      const parts = refs[i]
+      for (let p = 0; p < parts.length; p++) {
+        const ref = parts[p]
+        combinedMatrix.multiplyMatrices(actorMatrix, ref.localMatrix)
+        ref.instanced.setMatrixAt(ref.instanceId, combinedMatrix)
+      }
+
+      const elevation = Math.max(0, st.y + st.hop - 0.02)
+      const shadowScale = Math.max(0.45, st.scale * (1 - elevation * 0.12))
+      shadowMatrix.makeScale(1.08 * shadowScale, 1, 0.82 * shadowScale)
+      shadowMatrix.setPosition(st.x, 0.012, st.z)
+      shadow.setMatrixAt(i, shadowMatrix)
+    }
+
+    for (const mesh of activeBatch.meshes) mesh.instanceMatrix.needsUpdate = true
+    shadow.count = actorStates.length
+    shadow.instanceMatrix.needsUpdate = true
+    shadow.computeBoundingSphere()
+
+    if (focusedIndex >= 0 && actorStates[focusedIndex]) {
+      const target = actorStates[focusedIndex]
+      const ringY = mode === 'formation' ? Math.max(0.018, target.y - 0.01) : 0.03
+      spotlight.position.set(target.x, ringY, target.z)
+      spotlight.scale.setScalar(mode === 'playing' ? 1.15 : 1.05)
+      spotlight.visible = true
+
+      beacon.position.set(target.x, target.y + target.hop + 4.15 * target.scale + Math.sin(animTime * 4.5) * 0.18, target.z)
+      beacon.rotation.y = animTime * 2.2
+      beacon.visible = true
+
+      if (mode === 'playing' && snakeEngine) {
+        const dir = DIRECTIONS[snakeEngine.getSnapshot().direction]
+        headArrow.position.set(target.x + dir.dx * 1.12, 0.06, target.z + dir.dy * 1.12)
+        headArrow.rotation.y = dir.yaw
+        headArrow.visible = true
+      } else {
+        headArrow.visible = false
+      }
+    } else {
+      spotlight.visible = false
+      beacon.visible = false
+      headArrow.visible = false
+    }
+  }
+
+  function applyFormationInstant() {
+    for (let i = 0; i < formationSlots.length; i++) {
+      const slot = formationSlots[i]
+      const selected = i === focusedIndex
+      actorStates[i] = {
+        x: slot.x,
+        y: slot.y,
+        z: slot.z,
+        yaw: selected ? 0.08 : slot.rotationY,
+        tiltX: 0,
+        tiltZ: slot.tiltZ,
+        scale: slot.scale * (selected ? 1.14 : 1),
+        hop: 0
+      }
+    }
+    arena.setOpacity(0, false)
+    writeTransforms()
     render()
+  }
+
+  function updateFormationIdle(dt) {
+    animTime += dt
+    for (let i = 0; i < formationSlots.length; i++) {
+      const slot = formationSlots[i]
+      const st = actorStates[i]
+      const selected = i === focusedIndex
+      st.x = slot.x
+      st.y = slot.y
+      st.z = slot.z
+      st.yaw = selected ? 0.08 : slot.rotationY
+      st.scale = slot.scale * (selected ? 1.14 : 1)
+      if (!reducedMotion) {
+        const wave = Math.sin(animTime * 2.3 + slot.col * 0.65 + slot.row * 0.45)
+        st.tiltZ = slot.tiltZ + (slot.layer > 0 ? wave * 0.045 : wave * 0.015)
+        st.tiltX = 0
+        st.hop = selected ? Math.abs(Math.sin(animTime * 4.2)) * 0.18 : (slot.zone === 'ring' && slot.pose === 'cheer' ? Math.max(0, wave) * 0.08 : 0)
+      } else {
+        st.tiltZ = slot.tiltZ
+        st.tiltX = 0
+        st.hop = 0
+      }
+    }
+  }
+
+  function captureStarts() {
+    transitionStarts = actorStates.map(st => ({
+      x: st.x,
+      y: st.y,
+      z: st.z,
+      yaw: st.yaw,
+      tiltZ: st.tiltZ,
+      scale: st.scale
+    }))
+  }
+
+  function updateScattering(dt) {
+    const duration = reducedMotion ? 0.15 : 0.65
+    transitionProgress = Math.min(1, transitionProgress + dt / duration)
+    const t = easeOutCubic(transitionProgress)
+    const snap = snakeEngine.getSnapshot()
+
+    for (let i = 0; i < actorStates.length; i++) {
+      const start = transitionStarts[i]
+      const actor = snap.actors[i]
+      const dest = gridToWorld(actor.gx, actor.gy, SNAKE_GRID)
+      const st = actorStates[i]
+      st.x = lerp(start.x, dest.x, t)
+      st.z = lerp(start.z, dest.z, t)
+      st.y = lerp(start.y, 0.02, t)
+      st.yaw = lerpAngle(start.yaw, actor.yaw, t)
+      st.tiltZ = lerp(start.tiltZ, 0, t)
+      st.tiltX = 0
+      st.scale = lerp(start.scale, i === focusedIndex ? 0.96 : 0.84, t)
+      const jumpPeak = start.y > 1 ? 1.35 : 0.72
+      st.hop = Math.sin(transitionProgress * Math.PI) * jumpPeak
+    }
+
+    arena.setOpacity(t, false)
+
+    if (transitionProgress >= 1) {
+      mode = 'playing'
+      emitState(true)
+    }
+  }
+
+  function updatePlaying(dt) {
+    const events = snakeEngine.update(dt)
+    const snap = snakeEngine.getSnapshot()
+
+    for (const ev of events) {
+      if (ev.event === 'caught') {
+        const entry = displayEntries[ev.actorIndex]
+        lastCaughtLogin = entry?.login || ''
+        emitState(true)
+      } else if (ev.event === 'gameover') {
+        mode = 'gameover'
+        emitState(true)
+      }
+    }
+
+    const moveT = snap.moveProgress
+    for (let i = 0; i < actorStates.length; i++) {
+      const actor = snap.actors[i]
+      const st = actorStates[i]
+      const from = gridToWorld(actor.prevGx, actor.prevGy, SNAKE_GRID)
+      const to = gridToWorld(actor.gx, actor.gy, SNAKE_GRID)
+      const interp = actor.role === 'free' ? easeOutCubic(actor.roamAge) : moveT
+      const moving = actor.prevGx !== actor.gx || actor.prevGy !== actor.gy
+
+      st.x = lerp(from.x, to.x, interp)
+      st.z = lerp(from.z, to.z, interp)
+      st.y = 0.02
+      st.yaw = lerpAngle(st.yaw, actor.yaw, Math.min(1, dt * 16))
+      st.scale = actor.role === 'head' ? 0.98 : actor.role === 'body' ? 0.88 : 0.82
+
+      if (actor.role === 'head' || actor.role === 'body') {
+        const bounce = Math.sin(moveT * Math.PI)
+        st.hop = reducedMotion ? 0 : bounce * (actor.role === 'head' ? 0.3 : 0.22)
+        st.tiltZ = reducedMotion ? 0 : Math.sin(animTime * 11 + i * 0.9) * 0.08
+        st.tiltX = reducedMotion ? 0 : 0.07
+      } else {
+        st.hop = !reducedMotion && moving && actor.roamAge < 1 ? Math.sin(actor.roamAge * Math.PI) * 0.24 : 0
+        st.tiltZ = !reducedMotion && moving && actor.roamAge < 1 ? Math.sin(animTime * 14 + i) * 0.1 : 0
+        st.tiltX = 0
+      }
+    }
+
+    arena.setOpacity(1, mode === 'gameover')
+    emitState(false)
+  }
+
+  function updateGameOver(dt) {
+    animTime += dt
+    arena.setOpacity(1, true)
+    if (focusedIndex >= 0 && actorStates[focusedIndex] && !reducedMotion) {
+      actorStates[focusedIndex].tiltZ = Math.sin(animTime * 18) * 0.14
+    }
+  }
+
+  function updateReturning(dt) {
+    const duration = reducedMotion ? 0.15 : 0.75
+    transitionProgress = Math.min(1, transitionProgress + dt / duration)
+    const t = easeInOutCubic(transitionProgress)
+
+    for (let i = 0; i < formationSlots.length; i++) {
+      const start = transitionStarts[i]
+      const slot = formationSlots[i]
+      const st = actorStates[i]
+      const selected = i === focusedIndex
+      st.x = lerp(start.x, slot.x, t)
+      st.z = lerp(start.z, slot.z, t)
+      st.y = lerp(start.y, slot.y, t)
+      st.yaw = lerpAngle(start.yaw, selected ? 0.08 : slot.rotationY, t)
+      st.tiltZ = lerp(start.tiltZ, slot.tiltZ, t)
+      st.tiltX = 0
+      st.scale = lerp(start.scale, slot.scale * (selected ? 1.14 : 1), t)
+      st.hop = Math.sin(transitionProgress * Math.PI) * (slot.layer > 0 ? 1.4 : 0.65)
+    }
+
+    arena.setOpacity(1 - t, false)
+
+    if (transitionProgress >= 1) {
+      mode = 'formation'
+      snakeEngine = null
+      lastCaughtLogin = ''
+      applyFormationInstant()
+      emitState(true)
+    }
+  }
+
+  function shouldAnimate() {
+    if (!activeBatch) return false
+    if (mode !== 'formation') return true
+    return !reducedMotion
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      cancelAnimationFrame(rafId)
+      rafId = 0
+    }
+  }
+
+  function ensureLoop() {
+    if (rafId || !shouldAnimate()) return
+    lastFrameTs = performance.now()
+    const tick = now => {
+      rafId = 0
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTs) / 1000))
+      lastFrameTs = now
+      animTime += dt
+
+      if (mode === 'formation') updateFormationIdle(dt)
+      else if (mode === 'scattering') updateScattering(dt)
+      else if (mode === 'playing') updatePlaying(dt)
+      else if (mode === 'gameover') updateGameOver(dt)
+      else if (mode === 'returning') updateReturning(dt)
+
+      syncCamera(false, dt)
+      writeTransforms()
+      render()
+
+      if (shouldAnimate() && !document.hidden) {
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+    rafId = requestAnimationFrame(tick)
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopLoop()
+    else ensureLoop()
+  })
+
+  let pointerDownPos = null
+  renderer.domElement.addEventListener('pointerdown', event => {
+    pointerDownPos = { x: event.clientX, y: event.clientY }
+  })
+  renderer.domElement.addEventListener('click', event => {
+    if (mode !== 'formation' || !actorStates.length) return
+    if (pointerDownPos && Math.hypot(event.clientX - pointerDownPos.x, event.clientY - pointerDownPos.y) > 8) return
+    const rect = renderer.domElement.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const clickX = event.clientX - rect.left
+    const clickY = event.clientY - rect.top
+
+    let bestIndex = -1
+    let bestScore = Infinity
+    for (let i = 0; i < actorStates.length; i++) {
+      const st = actorStates[i]
+      projectVec.set(st.x, st.y + 1.85 * st.scale, st.z)
+      projectVec.project(camera)
+      if (projectVec.z < -1 || projectVec.z > 1) continue
+      const sx = (projectVec.x * 0.5 + 0.5) * rect.width
+      const sy = (-projectVec.y * 0.5 + 0.5) * rect.height
+      const dist = Math.hypot(sx - clickX, sy - clickY)
+      if (dist < 34) {
+        const score = dist + projectVec.z * 12
+        if (score < bestScore) {
+          bestScore = score
+          bestIndex = i
+        }
+      }
+    }
+    if (bestIndex >= 0) {
+      const picked = displayEntries[bestIndex]
+      if (picked) {
+        focusedIndex = bestIndex
+        callbacks.onPick?.(picked)
+        if (!rafId) {
+          writeTransforms()
+          render()
+        }
+        emitState(true)
+      }
+    }
+  })
+
+  function update(entries, focusedLogin) {
+    const visible = entries.slice(0, PLAZA_CAPACITY)
+    let nextFocus = focusedLogin
+      ? visible.findIndex(entry => entry.login.toLowerCase() === focusedLogin.toLowerCase())
+      : -1
+
+    if (focusedLogin && nextFocus === -1) {
+      const external = entries.find(entry => entry.login.toLowerCase() === focusedLogin.toLowerCase())
+      if (external) {
+        visible.pop()
+        visible.unshift(external)
+        nextFocus = 0
+      }
+    }
+
+    displayEntries = visible
+    formationSlots = buildFormationSlots(letter, displayEntries.length)
+    focusedIndex = nextFocus
+
+    disposeBatch()
+    if (mode !== 'formation') {
+      mode = 'formation'
+      snakeEngine = null
+      lastCaughtLogin = ''
+    }
+
+    if (!displayEntries.length) {
+      stopLoop()
+      actorStates.length = 0
+      shadow.count = 0
+      shadow.instanceMatrix.needsUpdate = true
+      spotlight.visible = false
+      beacon.visible = false
+      headArrow.visible = false
+      arena.setOpacity(0, false)
+      render()
+      emitState(true)
+      return
+    }
+
+    const models = displayEntries.map((entry, index) => makeFigure(entry.figure, { pose: formationSlots[index].pose }))
+    activeBatch = buildDynamicBatch(models)
+    crowd.add(activeBatch.group)
+
+    actorStates.length = displayEntries.length
+    applyFormationInstant()
+    syncCamera(true)
+    render()
+    emitState(true)
+    ensureLoop()
+  }
+
+  function startGame(initialDirection = 'right') {
+    if (!displayEntries.length || focusedIndex < 0) return false
+    if (mode === 'playing' || mode === 'scattering') return false
+    lastCaughtLogin = ''
+    snakeEngine = createPlazaSnake({
+      actorCount: displayEntries.length,
+      headIndex: focusedIndex,
+      initialDirection,
+      grid: SNAKE_GRID
+    })
+    captureStarts()
+    transitionProgress = 0
+    mode = 'scattering'
+    emitState(true)
+    ensureLoop()
+    return true
+  }
+
+  function setDirection(dir) {
+    if ((mode === 'playing' || mode === 'scattering') && snakeEngine) {
+      return snakeEngine.queueDirection(dir)
+    }
+    return false
+  }
+
+  function resetToFormation() {
+    if (mode === 'formation') return false
+    captureStarts()
+    transitionProgress = 0
+    mode = 'returning'
+    emitState(true)
+    ensureLoop()
+    return true
+  }
+
+  function restartGame(initialDirection = 'right') {
+    if (!displayEntries.length || focusedIndex < 0) return false
+    return startGame(initialDirection)
+  }
+
+  function getDisplayEntries() {
+    return displayEntries
+  }
+
+  function getState() {
+    return {
+      letter,
+      mode,
+      focusedLogin: focusedIndex >= 0 ? displayEntries[focusedIndex]?.login : null
+    }
+  }
+
+  return {
+    letter,
+    update,
+    startGame,
+    setDirection,
+    resetToFormation,
+    restartGame,
+    getDisplayEntries,
+    getState
   }
 }
