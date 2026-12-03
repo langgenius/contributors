@@ -177,6 +177,30 @@ export function createPlazaSnake({
   let stepAccumulator = 0
   let roamAccumulator = 0
   let caughtCount = 0
+  let goal = null
+
+  function spawnGoal() {
+    const occupied = new Set()
+    for (const idx of snake) occupied.add(cellKey(actors[idx].gx, actors[idx].gy))
+    const head = actors[snake[0]]
+    const farCells = []
+    const nearCells = []
+    for (let gy = 0; gy < rows; gy++) {
+      for (let gx = 0; gx < cols; gx++) {
+        if (occupied.has(cellKey(gx, gy))) continue
+        const dist = Math.abs(gx - head.gx) + Math.abs(gy - head.gy)
+        if (dist >= 4) farCells.push({ gx, gy })
+        else nearCells.push({ gx, gy })
+      }
+    }
+    const pool = farCells.length ? farCells : nearCells
+    if (!pool.length) return null
+    goal = pool[Math.floor(random() * pool.length)]
+    return goal
+  }
+
+  // If the arena starts with no free figures left to catch (e.g. solo 1-person plaza), spawn the Goal right away.
+  if (freeIndices.length === 0) spawnGoal()
 
   function queueDirection(nextDir) {
     if (!DIRECTIONS[nextDir] || status !== 'playing') return false
@@ -249,7 +273,17 @@ export function createPlazaSnake({
       joined.yaw = Math.atan2(lead.gx - joined.gx, lead.gy - joined.gy)
       snake.push(caughtIndex)
       caughtCount++
+      if (freeIndices.length === 0 && !goal) {
+        const spawned = spawnGoal()
+        return { event: 'caught', actorIndex: caughtIndex, length: snake.length, goal: spawned }
+      }
       return { event: 'caught', actorIndex: caughtIndex, length: snake.length }
+    }
+
+    if (goal && nextX === goal.gx && nextY === goal.gy) {
+      status = 'victory'
+      endReason = 'goal'
+      return { event: 'victory', reason: 'goal', length: snake.length }
     }
 
     return { event: 'moved' }
@@ -345,6 +379,7 @@ export function createPlazaSnake({
       caughtCount,
       remainingFree: freeIndices.length,
       spectatorCount: spectatorIndices.length,
+      goal: goal ? { ...goal } : null,
       direction,
       moveProgress,
       roamInterval: roamStepInterval(snake.length),

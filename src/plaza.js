@@ -189,17 +189,68 @@ function createArenaOverlay(grid) {
   group.visible = false
   return {
     group,
-    setOpacity(value, danger = false) {
+    setOpacity(value, tone = 'normal') {
       group.visible = value > 0.01
       gridMat.opacity = value * 0.22
       wallMat.opacity = value * 0.92
-      if (danger) {
+      if (tone === 'danger' || tone === true) {
         wallMat.color.setHex(0xff7b9c)
         wallMat.emissive.setHex(0xe32652)
+      } else if (tone === 'victory') {
+        wallMat.color.setHex(0xffe680)
+        wallMat.emissive.setHex(0xffb703)
       } else {
         wallMat.color.setHex(0x99b8ff)
         wallMat.emissive.setHex(0x3b66ff)
       }
+    }
+  }
+}
+
+function createGoalPortal() {
+  const group = new T.Group()
+  const outerRing = new T.Mesh(
+    new T.RingGeometry(0.82, 1.16, 48).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0xffe46b, side: T.DoubleSide, transparent: true, opacity: 0.95 })
+  )
+  outerRing.position.y = 0.04
+  const innerDisc = new T.Mesh(
+    new T.CircleGeometry(0.76, 36).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0xfff5c2, side: T.DoubleSide, transparent: true, opacity: 0.42 })
+  )
+  innerDisc.position.y = 0.03
+  const beamGeo = new T.CylinderGeometry(0.62, 0.96, 5.4, 24, 1, true)
+  beamGeo.translate(0, 2.7, 0)
+  const beam = new T.Mesh(
+    beamGeo,
+    new T.MeshBasicMaterial({
+      color: 0xffdf6b,
+      transparent: true,
+      opacity: 0.3,
+      side: T.DoubleSide,
+      depthWrite: false,
+      blending: T.AdditiveBlending
+    })
+  )
+  const star = new T.Mesh(
+    new T.OctahedronGeometry(0.62, 0),
+    new T.MeshStandardMaterial({ color: 0xfff099, emissive: 0xffa600, emissiveIntensity: 0.85, roughness: 0.2 })
+  )
+  star.position.y = 2.65
+  group.add(innerDisc, outerRing, beam, star)
+  group.visible = false
+  return {
+    group,
+    update(goal, time, visible) {
+      group.visible = Boolean(visible && goal)
+      if (!group.visible) return
+      const pos = gridToWorld(goal.gx, goal.gy, SNAKE_GRID)
+      group.position.set(pos.x, 0, pos.z)
+      const pulse = 1 + Math.sin(time * 5.2) * 0.1
+      outerRing.scale.setScalar(pulse)
+      star.position.y = 2.65 + Math.sin(time * 4.4) * 0.3
+      star.rotation.y = time * 2.6
+      star.rotation.z = Math.sin(time * 2.1) * 0.25
     }
   }
 }
@@ -294,7 +345,8 @@ export function createPlaza(node, callbacks = {}) {
   focusedHero.visible = false
   spotlightBeam.renderOrder = 2
   const arena = createArenaOverlay(SNAKE_GRID)
-  scene.add(arena.group, stagePillars, stagePads, crowd, shadow, spotlight, spotlightBeam, focusedHero, beacon, headArrow)
+  const goalPortal = createGoalPortal()
+  scene.add(arena.group, goalPortal.group, stagePillars, stagePads, crowd, shadow, spotlight, spotlightBeam, focusedHero, beacon, headArrow)
 
   let viewportWidth = 1
   let viewportHeight = 1
@@ -419,7 +471,7 @@ export function createPlaza(node, callbacks = {}) {
 
   function syncCamera(immediate = false, dt = 0.016) {
     const narrow = viewportWidth < 520
-    const useGame = mode === 'scattering' || mode === 'playing' || mode === 'gameover'
+    const useGame = mode === 'scattering' || mode === 'playing' || mode === 'gameover' || mode === 'victory'
     const goal = useGame ? gameCamera(narrow) : formationCamera(narrow)
     targetCamPos.copy(goal.pos)
     targetCamLook.copy(goal.look)
@@ -467,6 +519,7 @@ export function createPlaza(node, callbacks = {}) {
       caughtCount: snap?.caughtCount || 0,
       remainingFree: snap?.remainingFree ?? Math.max(0, displayEntries.length - 1),
       spectatorCount: snap?.spectatorCount || 0,
+      hasGoal: Boolean(snap?.goal),
       endReason: snap?.endReason || null,
       roamingActive: snap ? Number.isFinite(snap.roamInterval) : false,
       lastCaughtLogin
@@ -648,6 +701,9 @@ export function createPlaza(node, callbacks = {}) {
       pillarMat.opacity = lerp(0.24, 0.06, focusDim) * returnFade
     }
 
+    const showGoal = (mode === 'scattering' || mode === 'playing' || mode === 'victory') && Boolean(snakeEngine)
+    goalPortal.update(showGoal ? snakeEngine.getSnapshot().goal : null, animTime, showGoal)
+
     for (const mesh of activeBatch.meshes) mesh.instanceMatrix.needsUpdate = true
     shadow.count = actorStates.length
     shadow.instanceMatrix.needsUpdate = true
@@ -780,6 +836,9 @@ export function createPlaza(node, callbacks = {}) {
         const entry = displayEntries[ev.actorIndex]
         lastCaughtLogin = entry?.login || ''
         emitState(true)
+      } else if (ev.event === 'victory') {
+        mode = 'victory'
+        emitState(true)
       } else if (ev.event === 'gameover') {
         mode = 'gameover'
         emitState(true)
@@ -832,15 +891,28 @@ export function createPlaza(node, callbacks = {}) {
       }
     }
 
-    arena.setOpacity(1, mode === 'gameover')
+    arena.setOpacity(1, mode === 'victory' ? 'victory' : mode === 'gameover' ? 'danger' : 'normal')
     emitState(false)
   }
 
   function updateGameOver(dt) {
     animTime += dt
-    arena.setOpacity(1, true)
+    arena.setOpacity(1, 'danger')
     if (focusedIndex >= 0 && actorStates[focusedIndex] && !reducedMotion) {
       actorStates[focusedIndex].tiltZ = Math.sin(animTime * 18) * 0.14
+    }
+  }
+
+  function updateVictory(dt) {
+    animTime += dt
+    arena.setOpacity(1, 'victory')
+    if (!reducedMotion) {
+      for (let i = 0; i < actorStates.length; i++) {
+        const st = actorStates[i]
+        const wave = Math.sin(animTime * 5.2 + i * 0.45)
+        st.hop = Math.max(0, wave) * 0.36
+        st.tiltZ = Math.sin(animTime * 4.4 + i * 0.45) * 0.1
+      }
     }
   }
 
@@ -901,6 +973,7 @@ export function createPlaza(node, callbacks = {}) {
       else if (mode === 'scattering') updateScattering(dt)
       else if (mode === 'playing') updatePlaying(dt)
       else if (mode === 'gameover') updateGameOver(dt)
+      else if (mode === 'victory') updateVictory(dt)
       else if (mode === 'returning') updateReturning(dt)
 
       const targetDim = mode === 'formation' && focusedIndex >= 0 ? 1 : 0

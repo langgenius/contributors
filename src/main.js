@@ -194,11 +194,13 @@ app.innerHTML = `
           </div>
           <div class="snake-gameover" id="snake-gameover" hidden>
             <p id="snake-over-reason" class="snake-over-reason"></p>
+            <p id="snake-victory-teaser" class="snake-victory-teaser" data-text="snakeVictoryTeaser" hidden></p>
             <div class="snake-over-metrics">
               <div><span data-text="snakeTime"></span><strong id="snake-over-time">0.0s</strong></div>
               <div><span data-text="snakeTeam"></span><strong id="snake-over-length">1</strong></div>
             </div>
             <div class="snake-over-actions">
+              <a id="snake-cocreate-link" class="snake-chip" href="https://github.com/langgenius/contributors" target="_blank" rel="noopener noreferrer" hidden>${icon('github', 16)}${text('snakeCoCreate')}</a>
               <button id="snake-again-btn" type="button" class="primary" data-text="snakeAgain"></button>
               <button id="snake-over-reset-btn" type="button" class="soft" data-text="snakeReset"></button>
             </div>
@@ -306,6 +308,8 @@ const snakeResetBtn = document.querySelector('#snake-reset-btn')
 const snakePad = document.querySelector('#snake-pad')
 const snakeGameOver = document.querySelector('#snake-gameover')
 const snakeOverReason = document.querySelector('#snake-over-reason')
+const snakeVictoryTeaser = document.querySelector('#snake-victory-teaser')
+const snakeCoCreateLink = document.querySelector('#snake-cocreate-link')
 const snakeOverTime = document.querySelector('#snake-over-time')
 const snakeOverLength = document.querySelector('#snake-over-length')
 const snakeAgainBtn = document.querySelector('#snake-again-btn')
@@ -635,25 +639,35 @@ async function exportImage(selection, options) {
 
 function renderPlazaHud() {
   const hasEntries = rosterEntries().length > 0
-  const inGame = ['scattering', 'playing', 'gameover'].includes(plazaState.mode)
-  const gameOver = plazaState.mode === 'gameover'
+  const inGame = ['scattering', 'playing', 'gameover', 'victory'].includes(plazaState.mode)
+  const ended = plazaState.mode === 'gameover' || plazaState.mode === 'victory'
+  const victory = plazaState.mode === 'victory'
   scene.classList.toggle('is-snake-active', inGame)
   sceneTopbar.hidden = !plazaController || !hasEntries || inGame
   if (plazaController) formationBadge.textContent = strings.formationTag(plazaState.letter)
 
   snakeHud.hidden = !inGame
   snakePad.hidden = !['scattering', 'playing'].includes(plazaState.mode)
-  snakeGameOver.hidden = !gameOver
+  snakeGameOver.hidden = !ended
+  snakeGameOver.classList.toggle('is-victory', victory)
+  snakeVictoryTeaser.hidden = !victory
+  snakeCoCreateLink.hidden = !victory
   featureLabel.hidden = !featuredLogin || inGame
 
   const formattedTime = `${plazaState.elapsed.toFixed(1)}s`
   snakeTime.textContent = formattedTime
   snakeLength.textContent = String(plazaState.length || 1)
-  snakeRoamBadge.hidden = !plazaState.roamingActive || gameOver
-  snakeFeed.textContent = plazaState.caughtCount > 0 ? strings.snakeCaught(plazaState.lastCaughtLogin) : ''
+  snakeRoamBadge.hidden = !plazaState.roamingActive || ended || plazaState.hasGoal
+  if (plazaState.hasGoal && !ended) {
+    snakeFeed.textContent = strings.snakeGoalSpawned
+  } else {
+    snakeFeed.textContent = plazaState.caughtCount > 0 ? strings.snakeCaught(plazaState.lastCaughtLogin) : ''
+  }
 
-  if (gameOver) {
-    snakeOverReason.textContent = plazaState.endReason === 'self' ? strings.snakeOverSelf : strings.snakeOverWall
+  if (ended) {
+    snakeOverReason.textContent = victory
+      ? strings.snakeVictoryTitle
+      : plazaState.endReason === 'self' ? strings.snakeOverSelf : strings.snakeOverWall
     snakeOverTime.textContent = formattedTime
     snakeOverLength.textContent = String(plazaState.length || 1)
   }
@@ -892,7 +906,7 @@ window.addEventListener('keydown', event => {
     return
   }
 
-  if (mode === 'gameover') {
+  if (mode === 'gameover' || mode === 'victory') {
     if (event.code === 'Space' || event.code === 'Enter') {
       event.preventDefault()
       plazaController.restartGame('right')

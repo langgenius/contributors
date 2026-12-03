@@ -205,6 +205,10 @@ export const messages = {
     snakeCaught: login => login ? `@${login} joined the train!` : '+1 joined the train!',
     snakeOverWall: 'Hit the plaza wall!',
     snakeOverSelf: 'Bumped into your own train!',
+    snakeGoalSpawned: 'Everyone’s on board! Head for the golden GOAL!',
+    snakeVictoryTitle: 'GOAL! Full crew assembled',
+    snakeVictoryTeaser: 'The final Easter egg is still a mystery—come dream it up and build what happens next with us!',
+    snakeCoCreate: 'Co-create on GitHub',
     snakeReset: 'Reset formation',
     snakeAgain: 'Play again'
   },
@@ -233,6 +237,10 @@ export const messages = {
     snakeCaught: login => login ? `@${login} 上车了！` : '新队友上车了！',
     snakeOverWall: '撞到广场围墙了！',
     snakeOverSelf: '撞到自己的队伍了！',
+    snakeGoalSpawned: '全员上车！冲向闪耀的金色 GOAL 终点！',
+    snakeVictoryTitle: 'GOAL! 全员集结通关',
+    snakeVictoryTeaser: '终极彩蛋还在神秘施工中……欢迎来 GitHub 一起脑洞共创，下一个惊喜由你决定！',
+    snakeCoCreate: '去 GitHub 一起共创',
     snakeReset: 'Reset 回到方阵',
     snakeAgain: '再来一局'
   },
@@ -261,6 +269,10 @@ export const messages = {
     snakeCaught: login => login ? `@${login} が合流！` : '新しい仲間が合流！',
     snakeOverWall: '壁にぶつかりました！',
     snakeOverSelf: '自分の列にぶつかりました！',
+    snakeGoalSpawned: '全員合流！光るゴールドの GOAL を目指そう！',
+    snakeVictoryTitle: 'GOAL! 全員集合クリア',
+    snakeVictoryTeaser: '最終イースターエッグはただいま秘密で準備中… GitHub で一緒にアイデアを形にしませんか？',
+    snakeCoCreate: 'GitHub で一緒に作る',
     snakeReset: '陣形に戻る',
     snakeAgain: 'もう一度'
   }

@@ -267,3 +267,58 @@ test('free figures begin wandering randomly slower than the player as the train 
     occupied.add(key)
   }
 })
+
+test('catching the last free figure spawns a random GOAL portal and entering it triggers victory', () => {
+  const grid = { cols: 11, rows: 9, cellSize: 1.5 }
+  const game = createPlazaSnake({
+    actorCount: 2,
+    headIndex: 0,
+    initialDirection: 'right',
+    grid,
+    random: () => 0.5
+  })
+
+  // Before catching the last free figure, no goal exists yet.
+  assert.equal(game.getSnapshot().goal, null)
+
+  // Place the only free figure right in front of the head and catch it.
+  const snap0 = game.getSnapshot()
+  const head = snap0.actors[0]
+  const lastFree = snap0.actors[1]
+  lastFree.gx = head.gx + 1
+  lastFree.gy = head.gy
+
+  const catchEvents = advance(game, 0.25)
+  assert.ok(catchEvents.some(ev => ev.event === 'caught' && ev.goal))
+  const afterCatch = game.getSnapshot()
+  assert.equal(afterCatch.remainingFree, 0)
+  assert.ok(afterCatch.goal)
+  assert.ok(afterCatch.goal.gx >= 0 && afterCatch.goal.gx < grid.cols)
+  assert.ok(afterCatch.goal.gy >= 0 && afterCatch.goal.gy < grid.rows)
+
+  // Steer the train step-by-step into the spawned goal cell and verify victory.
+  const goal = afterCatch.goal
+  let victoryEvent = null
+  for (let i = 0; i < 40 && !victoryEvent; i++) {
+    const cur = game.getSnapshot()
+    const h = cur.actors[0]
+    let desired = null
+    if (h.gx < goal.gx) desired = 'right'
+    else if (h.gx > goal.gx) desired = 'left'
+    else if (h.gy < goal.gy) desired = 'down'
+    else if (h.gy > goal.gy) desired = 'up'
+    // If the goal is directly behind a 2+ length train, sidestep vertically first rather than 180-reversing.
+    if (desired && desired !== cur.direction && !game.queueDirection(desired)) {
+      game.queueDirection(h.gy > 0 ? 'up' : 'down')
+    }
+    const events = advance(game, 0.24)
+    victoryEvent = events.find(ev => ev.event === 'victory') || null
+  }
+  assert.ok(victoryEvent, 'expected reaching the goal to trigger victory')
+  assert.equal(game.getSnapshot().status, 'victory')
+  assert.equal(game.getSnapshot().endReason, 'goal')
+
+  // Solo 1-person plaza spawns a goal immediately so solo players can also reach GOAL.
+  const solo = createPlazaSnake({ actorCount: 1, headIndex: 0, grid, random: () => 0.3 })
+  assert.ok(solo.getSnapshot().goal)
+})

@@ -381,9 +381,9 @@ h1, .hero-title, .section-heading h2 { font-family: var(--font-display); font-we
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(88%, 340px);
+  width: min(90%, 380px);
   display: grid;
-  gap: 14px;
+  gap: 13px;
   padding: 20px 22px;
   border-radius: 16px;
   border: 1px solid #c4ceff55;
@@ -392,10 +392,27 @@ h1, .hero-title, .section-heading h2 { font-family: var(--font-display); font-we
   text-align: center;
   box-shadow: 0 18px 42px #0b0e3f80;
 }
+.snake-gameover.is-victory {
+  border-color: #ffe484aa;
+  box-shadow: 0 18px 46px #0b0e3f99, 0 0 28px #ffda5538;
+}
 .snake-over-reason {
-  font-size: 1.125rem;
+  font-size: 1.15rem;
   font-weight: 760;
   color: #ffe484;
+}
+.snake-victory-teaser {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #e6ebff;
+}
+.snake-over-actions > a.snake-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-size);
+  padding: 0 15px;
+  text-decoration: none;
 }
 .snake-over-metrics {
   display: grid;
