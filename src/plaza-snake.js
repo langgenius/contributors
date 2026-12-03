@@ -4,6 +4,10 @@ export const SNAKE_GRID = {
   cellSize: 1.65
 }
 
+// Keep the arena crisp and playable even when 100+ contributors are in the plaza;
+// overflow figures line up outside the glowing fence to cheer on the train.
+export const MAX_ARENA_ACTORS = 42
+
 export const DIRECTIONS = {
   up: { dx: 0, dy: -1, yaw: Math.PI, opposite: 'down' },
   down: { dx: 0, dy: 1, yaw: 0, opposite: 'up' },
@@ -46,11 +50,45 @@ function shuffleInPlace(items, random) {
   return items
 }
 
+// Place cheering spectators around the outside perimeter of the snake arena fence.
+export function spectatorPositions(count, grid = SNAKE_GRID) {
+  if (count <= 0) return []
+  const halfW = (grid.cols * grid.cellSize) / 2
+  const halfD = (grid.rows * grid.cellSize) / 2
+  const spots = []
+  let row = 0
+  while (spots.length < count) {
+    const margin = 1.9 + row * 1.95
+    const xSpan = halfW + margin
+    const zSpan = halfD + margin
+    const step = 1.95
+    const ring = []
+    for (let x = -xSpan; x <= xSpan + 1e-6; x += step) ring.push({ x, z: -zSpan })
+    for (let z = -zSpan + step; z <= zSpan + 1e-6; z += step) ring.push({ x: xSpan, z })
+    for (let x = xSpan - step; x >= -xSpan - 1e-6; x -= step) ring.push({ x, z: zSpan })
+    for (let z = zSpan - step; z > -zSpan + 1e-6; z -= step) ring.push({ x: -xSpan, z })
+
+    const needed = count - spots.length
+    if (needed >= ring.length) {
+      for (const p of ring) spots.push({ x: p.x, z: p.z, yaw: Math.atan2(-p.x, -p.z) })
+    } else {
+      // Spread evenly around all four sides when this ring is only partially filled.
+      for (let i = 0; i < needed; i++) {
+        const p = ring[Math.floor((i * ring.length) / needed)]
+        spots.push({ x: p.x, z: p.z, yaw: Math.atan2(-p.x, -p.z) })
+      }
+    }
+    row++
+  }
+  return spots
+}
+
 export function createPlazaSnake({
   actorCount,
   headIndex = 0,
   initialDirection = 'right',
   grid = SNAKE_GRID,
+  maxArenaActors = MAX_ARENA_ACTORS,
   random = Math.random
 }) {
   const { cols, rows } = grid
@@ -73,6 +111,16 @@ export function createPlazaSnake({
   shuffleInPlace(fallbackCells, random)
   const scatterPool = [...candidateCells, ...fallbackCells]
 
+  const otherIndices = []
+  for (let i = 0; i < actorCount; i++) {
+    if (i !== safeHead) otherIndices.push(i)
+  }
+  shuffleInPlace(otherIndices, random)
+  const maxFree = Math.max(0, Math.min(otherIndices.length, Math.min(maxArenaActors - 1, scatterPool.length)))
+  const arenaOtherIndices = otherIndices.slice(0, maxFree)
+  const spectatorIndices = otherIndices.slice(maxFree)
+  const spectatorSpots = spectatorPositions(spectatorIndices.length, grid)
+
   const actors = new Array(actorCount)
   actors[safeHead] = {
     index: safeHead,
@@ -85,15 +133,13 @@ export function createPlazaSnake({
     roamAge: 1
   }
 
-  let poolCursor = 0
+  const dirs = Object.keys(DIRECTIONS)
   const freeIndices = []
-  for (let i = 0; i < actorCount; i++) {
-    if (i === safeHead) continue
-    const cell = scatterPool[poolCursor++] || { gx: i % cols, gy: Math.floor(i / cols) % rows }
-    const dirs = Object.keys(DIRECTIONS)
+  arenaOtherIndices.forEach((actorIndex, poolCursor) => {
+    const cell = scatterPool[poolCursor]
     const dir = dirs[Math.floor(random() * dirs.length)]
-    actors[i] = {
-      index: i,
+    actors[actorIndex] = {
+      index: actorIndex,
       role: 'free',
       gx: cell.gx,
       gy: cell.gy,
@@ -102,8 +148,25 @@ export function createPlazaSnake({
       yaw: DIRECTIONS[dir].yaw,
       roamAge: 1
     }
-    freeIndices.push(i)
-  }
+    freeIndices.push(actorIndex)
+  })
+
+  spectatorIndices.forEach((actorIndex, spotIndex) => {
+    const spot = spectatorSpots[spotIndex]
+    actors[actorIndex] = {
+      index: actorIndex,
+      role: 'spectator',
+      gx: -1,
+      gy: -1,
+      prevGx: -1,
+      prevGy: -1,
+      wx: spot.x,
+      wz: spot.z,
+      yaw: spot.yaw,
+      cheerPhase: spotIndex * 0.55,
+      roamAge: 1
+    }
+  })
 
   const snake = [safeHead]
   let direction = startDir
@@ -114,6 +177,7 @@ export function createPlazaSnake({
   let stepAccumulator = 0
   let roamAccumulator = 0
   let caughtCount = 0
+  let cheerBoost = 0
 
   function queueDirection(nextDir) {
     if (!DIRECTIONS[nextDir] || status !== 'playing') return false
@@ -141,7 +205,6 @@ export function createPlazaSnake({
     const freeMatchIdx = freeIndices.findIndex(idx => actors[idx].gx === nextX && actors[idx].gy === nextY)
     const caughtIndex = freeMatchIdx >= 0 ? freeIndices[freeMatchIdx] : -1
 
-    // Tail vacates its cell unless we just caught someone and grow.
     const bodyCheckLimit = caughtIndex >= 0 ? snake.length : snake.length - 1
     for (let i = 0; i < bodyCheckLimit; i++) {
       const seg = actors[snake[i]]
@@ -152,7 +215,6 @@ export function createPlazaSnake({
       }
     }
 
-    // Record previous positions before advancing the train.
     const previousTail = actors[snake[snake.length - 1]]
     const tailPrevX = previousTail.gx
     const tailPrevY = previousTail.gy
@@ -188,6 +250,7 @@ export function createPlazaSnake({
       joined.yaw = Math.atan2(lead.gx - joined.gx, lead.gy - joined.gy)
       snake.push(caughtIndex)
       caughtCount++
+      cheerBoost = 1
       return { event: 'caught', actorIndex: caughtIndex, length: snake.length }
     }
 
@@ -203,7 +266,6 @@ export function createPlazaSnake({
     for (const idx of snake) occupied.add(cellKey(actors[idx].gx, actors[idx].gy))
     for (const idx of freeIndices) occupied.add(cellKey(actors[idx].gx, actors[idx].gy))
 
-    // Avoid stepping directly onto the cell right in front of the player's nose.
     const head = actors[snake[0]]
     const headVec = DIRECTIONS[direction]
     const frontKey = cellKey(head.gx + headVec.dx, head.gy + headVec.dy)
@@ -244,6 +306,7 @@ export function createPlazaSnake({
     const clampedDt = Math.min(dt, 0.1)
     elapsed += clampedDt
     stepAccumulator += clampedDt
+    cheerBoost = Math.max(0, cheerBoost - clampedDt * 1.4)
     const events = []
 
     let stepInterval = playerStepInterval(snake.length)
@@ -284,6 +347,8 @@ export function createPlazaSnake({
       length: snake.length,
       caughtCount,
       remainingFree: freeIndices.length,
+      spectatorCount: spectatorIndices.length,
+      cheerBoost,
       direction,
       moveProgress,
       roamInterval: roamStepInterval(snake.length),

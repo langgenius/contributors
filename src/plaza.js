@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { makeFigure, makeVinylMaterial } from './figurine.js'
-import { buildFormationSlots, formationSpan, pickFormationLetter, PLAZA_CAPACITY } from './plaza-formation.js'
+import { buildFormationSlots, formationBounds, pickFormationLetter, PLAZA_CAPACITY, resolveFormationLabel } from './plaza-formation.js'
 import { createPlazaSnake, DIRECTIONS, gridToWorld, SNAKE_GRID } from './plaza-snake.js'
 
 const shadowSize = 32
@@ -221,6 +221,20 @@ export function createPlaza(node, callbacks = {}) {
   )
   spotlight.visible = false
 
+  // Soft vertical spotlight beam so a highlighted contributor stands out instantly in a 100+ crowd.
+  const beamGeo = new T.CylinderGeometry(0.55, 1.08, 7.2, 24, 1, true)
+  beamGeo.translate(0, 3.6, 0)
+  const beamMat = new T.MeshBasicMaterial({
+    color: 0xffe999,
+    transparent: true,
+    opacity: 0.22,
+    side: T.DoubleSide,
+    depthWrite: false,
+    blending: T.AdditiveBlending
+  })
+  const spotlightBeam = new T.Mesh(beamGeo, beamMat)
+  spotlightBeam.visible = false
+
   const beaconMat = new T.MeshStandardMaterial({
     color: 0xffe066,
     emissive: 0xff9f1c,
@@ -242,7 +256,7 @@ export function createPlaza(node, callbacks = {}) {
   headArrow.visible = false
 
   const arena = createArenaOverlay(SNAKE_GRID)
-  scene.add(arena.group, crowd, shadow, spotlight, beacon, headArrow)
+  scene.add(arena.group, crowd, shadow, spotlight, spotlightBeam, beacon, headArrow)
 
   let viewportWidth = 1
   let viewportHeight = 1
@@ -275,23 +289,56 @@ export function createPlaza(node, callbacks = {}) {
   const targetCamLook = new T.Vector3()
   const projectVec = new T.Vector3()
 
+  const camDir = new T.Vector3(0.24, 0.62, 0.75).normalize()
+  let hasCameraPosition = false
+
   function formationCamera(narrow) {
-    // Auto-fit oblique top-down framing to the current contributor count (from 1 to 126).
-    const span = formationSpan(formationSlots)
-    const distScale = Math.max(0.74, Math.min(1.55, span.radius / 9.2)) * (narrow ? 1.2 : 1)
-    const pos = new T.Vector3(
-      span.centerX + 4.4 * distScale,
-      11.8 * distScale + span.maxY * 0.25,
-      span.centerZ + 15.8 * distScale
-    )
-    const look = new T.Vector3(span.centerX + 0.15, span.maxY * 0.26, span.centerZ + 0.65)
-    return { pos, look, fov: narrow ? 44 : 40 }
+    // Fit the full formation (from 1 figure up to 126-figure DIFY banner + outer rings) cleanly in frame.
+    const fov = narrow ? 44 : 40
+    const aspect = viewportWidth / Math.max(1, viewportHeight)
+    const tanV = Math.tan((fov * Math.PI) / 360)
+    const tanH = tanV * Math.max(0.65, aspect)
+    const bounds = formationBounds(formationSlots)
+    const halfW = bounds.spanX * 0.5 + 1.1
+    const halfD = bounds.spanZ * 0.5 + 1.1
+    const projectedHalfV = halfD * 0.66 + bounds.maxY * 0.44
+    const distX = (halfW * 1.16) / tanH
+    const distY = (projectedHalfV * 1.24) / tanV
+    let dist = Math.max(15.5, distX, distY)
+
+    let lookX = bounds.centerX + 0.15
+    let lookY = bounds.maxY * 0.24
+    let lookZ = bounds.centerZ + 0.65
+
+    // Gently focus toward the highlighted contributor so they are effortless to spot even in a 126-person crowd.
+    if (mode === 'formation' && focusedIndex >= 0 && formationSlots[focusedIndex]) {
+      const slot = formationSlots[focusedIndex]
+      const focusWeight = displayEntries.length > 24 ? 0.44 : 0.24
+      lookX = lerp(lookX, slot.x, focusWeight)
+      lookY = lerp(lookY, slot.y + 1.5, focusWeight * 0.75)
+      lookZ = lerp(lookZ, slot.z, focusWeight)
+      dist *= displayEntries.length > 36 ? 0.76 : 0.9
+    }
+
+    const look = new T.Vector3(lookX, lookY, lookZ)
+    const pos = look.clone().addScaledVector(camDir, dist)
+    return { pos, look, fov, dist }
   }
 
   function gameCamera(narrow) {
-    const pos = narrow ? new T.Vector3(0, 36.2, 25.0) : new T.Vector3(0, 29.8, 21.0)
-    const look = new T.Vector3(0, 0, 1.0)
-    return { pos, look, fov: narrow ? 47 : 44 }
+    const fov = narrow ? 47 : 44
+    const aspect = viewportWidth / Math.max(1, viewportHeight)
+    const tanV = Math.tan((fov * Math.PI) / 360)
+    const tanH = tanV * Math.max(0.65, aspect)
+    const hasSpectators = (snakeEngine?.getSnapshot().spectatorCount || 0) > 0
+    const pad = hasSpectators ? 3.8 : 1.4
+    const halfW = (SNAKE_GRID.cols * SNAKE_GRID.cellSize) * 0.5 + pad
+    const halfD = (SNAKE_GRID.rows * SNAKE_GRID.cellSize) * 0.5 + pad
+    const dist = Math.max((halfW * 1.08) / tanH, (halfD * 1.14) / tanV, 33)
+    const gameDir = new T.Vector3(0, 0.82, 0.57).normalize()
+    const look = new T.Vector3(0, 0, 0.85)
+    const pos = look.clone().addScaledVector(gameDir, dist)
+    return { pos, look, fov, dist }
   }
 
   function syncCamera(immediate = false, dt = 0.016) {
@@ -300,10 +347,11 @@ export function createPlaza(node, callbacks = {}) {
     const goal = useGame ? gameCamera(narrow) : formationCamera(narrow)
     targetCamPos.copy(goal.pos)
     targetCamLook.copy(goal.look)
-    if (immediate) {
+    if (immediate || !hasCameraPosition) {
       cameraPos.copy(targetCamPos)
       cameraLook.copy(targetCamLook)
       camera.fov = goal.fov
+      hasCameraPosition = true
     } else {
       const rate = 1 - Math.exp(-6.5 * dt)
       cameraPos.lerp(targetCamPos, rate)
@@ -314,6 +362,9 @@ export function createPlaza(node, callbacks = {}) {
     camera.position.copy(cameraPos)
     camera.lookAt(cameraLook)
     camera.updateProjectionMatrix()
+    const currentDist = cameraPos.distanceTo(cameraLook)
+    scene.fog.near = Math.max(28, currentDist * 1.18)
+    scene.fog.far = Math.max(96, currentDist * 3.2)
   }
 
   function frame(width, height) {
@@ -332,13 +383,14 @@ export function createPlaza(node, callbacks = {}) {
     const snap = snakeEngine?.getSnapshot()
     const focused = focusedIndex >= 0 ? displayEntries[focusedIndex] : null
     callbacks.onStateChange({
-      letter,
+      letter: resolveFormationLabel(letter, displayEntries.length),
       mode,
       focusedLogin: focused?.login || null,
       elapsed: snap?.elapsed || 0,
       length: snap?.length || (focused ? 1 : 0),
       caughtCount: snap?.caughtCount || 0,
       remainingFree: snap?.remainingFree ?? Math.max(0, displayEntries.length - 1),
+      spectatorCount: snap?.spectatorCount || 0,
       endReason: snap?.endReason || null,
       roamingActive: snap ? Number.isFinite(snap.roamInterval) : false,
       lastCaughtLogin
@@ -387,8 +439,12 @@ export function createPlaza(node, callbacks = {}) {
       const target = actorStates[focusedIndex]
       const ringY = mode === 'formation' ? Math.max(0.018, target.y - 0.01) : 0.03
       spotlight.position.set(target.x, ringY, target.z)
-      spotlight.scale.setScalar(mode === 'playing' ? 1.15 : 1.05)
+      spotlight.scale.setScalar(mode === 'playing' ? 1.15 : 1.08)
       spotlight.visible = true
+
+      spotlightBeam.position.set(target.x, ringY, target.z)
+      spotlightBeam.visible = mode === 'formation'
+      beamMat.opacity = 0.19 + Math.sin(animTime * 3.4) * 0.04
 
       beacon.position.set(target.x, target.y + target.hop + 4.15 * target.scale + Math.sin(animTime * 4.5) * 0.18, target.z)
       beacon.rotation.y = animTime * 2.2
@@ -404,6 +460,7 @@ export function createPlaza(node, callbacks = {}) {
       }
     } else {
       spotlight.visible = false
+      spotlightBeam.visible = false
       beacon.visible = false
       headArrow.visible = false
     }
@@ -473,7 +530,9 @@ export function createPlaza(node, callbacks = {}) {
     for (let i = 0; i < actorStates.length; i++) {
       const start = transitionStarts[i]
       const actor = snap.actors[i]
-      const dest = gridToWorld(actor.gx, actor.gy, SNAKE_GRID)
+      const dest = actor.role === 'spectator'
+        ? { x: actor.wx, z: actor.wz }
+        : gridToWorld(actor.gx, actor.gy, SNAKE_GRID)
       const st = actorStates[i]
       st.x = lerp(start.x, dest.x, t)
       st.z = lerp(start.z, dest.z, t)
@@ -481,7 +540,7 @@ export function createPlaza(node, callbacks = {}) {
       st.yaw = lerpAngle(start.yaw, actor.yaw, t)
       st.tiltZ = lerp(start.tiltZ, 0, t)
       st.tiltX = 0
-      st.scale = lerp(start.scale, i === focusedIndex ? 0.96 : 0.84, t)
+      st.scale = lerp(start.scale, i === focusedIndex ? 0.96 : actor.role === 'spectator' ? 0.86 : 0.84, t)
       const jumpPeak = start.y > 1 ? 1.35 : 0.72
       st.hop = Math.sin(transitionProgress * Math.PI) * jumpPeak
     }
@@ -510,9 +569,29 @@ export function createPlaza(node, callbacks = {}) {
     }
 
     const moveT = snap.moveProgress
+    const cheerBoost = snap.cheerBoost || 0
     for (let i = 0; i < actorStates.length; i++) {
       const actor = snap.actors[i]
       const st = actorStates[i]
+
+      if (actor.role === 'spectator') {
+        st.x = actor.wx
+        st.z = actor.wz
+        st.y = 0.02
+        st.yaw = lerpAngle(st.yaw, actor.yaw, Math.min(1, dt * 8))
+        st.scale = 0.86
+        st.tiltX = 0
+        if (!reducedMotion) {
+          const wave = Math.sin(animTime * (4.6 + cheerBoost * 5) + actor.cheerPhase)
+          st.hop = Math.max(0, wave) * (0.22 + cheerBoost * 0.45)
+          st.tiltZ = Math.sin(animTime * 4.2 + actor.cheerPhase) * (0.08 + cheerBoost * 0.08)
+        } else {
+          st.hop = 0
+          st.tiltZ = 0
+        }
+        continue
+      }
+
       const from = gridToWorld(actor.prevGx, actor.prevGy, SNAKE_GRID)
       const to = gridToWorld(actor.gx, actor.gy, SNAKE_GRID)
       const interp = actor.role === 'free' ? easeOutCubic(actor.roamAge) : moveT
@@ -699,6 +778,7 @@ export function createPlaza(node, callbacks = {}) {
       shadow.count = 0
       shadow.instanceMatrix.needsUpdate = true
       spotlight.visible = false
+      spotlightBeam.visible = false
       beacon.visible = false
       headArrow.visible = false
       arena.setOpacity(0, false)
@@ -713,7 +793,7 @@ export function createPlaza(node, callbacks = {}) {
 
     actorStates.length = displayEntries.length
     applyFormationInstant()
-    syncCamera(true)
+    syncCamera(!hasCameraPosition || reducedMotion)
     render()
     emitState(true)
     ensureLoop()

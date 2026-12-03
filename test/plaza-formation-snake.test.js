@@ -3,14 +3,18 @@ import assert from 'node:assert/strict'
 import {
   buildFormationSlots,
   FORMATION_LETTERS,
+  FULL_WORD_THRESHOLD,
   letterWallCapacity,
-  pickFormationLetter
+  pickFormationLetter,
+  resolveFormationLabel
 } from '../src/plaza-formation.js'
 import {
   createPlazaSnake,
+  MAX_ARENA_ACTORS,
   playerStepInterval,
   roamActiveFraction,
-  roamStepInterval
+  roamStepInterval,
+  SNAKE_GRID
 } from '../src/plaza-snake.js'
 
 function advance(game, seconds, step = 0.05) {
@@ -32,8 +36,10 @@ test('pickFormationLetter always picks one of D, I, F, Y', () => {
 test('italic human-wall letter fills from top-left, stacks second layer, and wraps overflow in outer rings', () => {
   for (const letter of FORMATION_LETTERS) {
     const cap = letterWallCapacity(letter)
-    const slots = buildFormationSlots(letter, 96)
-    assert.equal(slots.length, 96)
+    // Stay below FULL_WORD_THRESHOLD so single-letter mode + outer ring is verified.
+    const slots = buildFormationSlots(letter, FULL_WORD_THRESHOLD - 1)
+    assert.equal(slots.length, FULL_WORD_THRESHOLD - 1)
+    assert.equal(resolveFormationLabel(letter, FULL_WORD_THRESHOLD - 1), letter)
 
     // Base layer fills strictly top-left to bottom-right.
     const base = slots.slice(0, cap.base)
@@ -61,6 +67,48 @@ test('italic human-wall letter fills from top-left, stacks second layer, and wra
     const rings = slots.slice(cap.total)
     assert.ok(rings.length > 0)
     assert.ok(rings.every(slot => slot.zone === 'ring' && slot.ring >= 1))
+  }
+})
+
+test('reaching FULL_WORD_THRESHOLD unlocks the full stacked DIFY banner with outer rings up to 126', () => {
+  assert.equal(FULL_WORD_THRESHOLD, 38)
+  assert.equal(resolveFormationLabel('D', 38), 'DIFY')
+  const cap = letterWallCapacity('DIFY')
+  assert.equal(cap.base, 38)
+  assert.equal(cap.total, 76)
+
+  const fullCrowd = buildFormationSlots('D', 126)
+  assert.equal(fullCrowd.length, 126)
+  assert.ok(fullCrowd.every(slot => slot.fullWord === true))
+  assert.equal(fullCrowd.filter(slot => slot.zone === 'letter-base').length, 38)
+  assert.equal(fullCrowd.filter(slot => slot.zone === 'letter-stack').length, 38)
+  assert.equal(fullCrowd.filter(slot => slot.zone === 'ring').length, 50)
+})
+
+test('snake caps active arena figures and seats overflow outside the fence as cheering spectators', () => {
+  const game = createPlazaSnake({
+    actorCount: 126,
+    headIndex: 10,
+    initialDirection: 'right',
+    grid: SNAKE_GRID,
+    random: () => 0.37
+  })
+  const snap = game.getSnapshot()
+  const heads = snap.actors.filter(a => a.role === 'head')
+  const free = snap.actors.filter(a => a.role === 'free')
+  const spectators = snap.actors.filter(a => a.role === 'spectator')
+
+  assert.equal(heads.length, 1)
+  assert.equal(heads[0].index, 10)
+  assert.equal(free.length, MAX_ARENA_ACTORS - 1)
+  assert.equal(spectators.length, 126 - MAX_ARENA_ACTORS)
+  assert.equal(snap.spectatorCount, 126 - MAX_ARENA_ACTORS)
+
+  // Every spectator stands strictly outside the glowing arena fence.
+  const halfW = (SNAKE_GRID.cols * SNAKE_GRID.cellSize) / 2
+  const halfD = (SNAKE_GRID.rows * SNAKE_GRID.cellSize) / 2
+  for (const spec of spectators) {
+    assert.ok(Math.abs(spec.wx) > halfW || Math.abs(spec.wz) > halfD)
   }
 })
 
