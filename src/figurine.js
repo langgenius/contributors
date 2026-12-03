@@ -96,8 +96,19 @@ function poseArm(pose, side) {
   }
 }
 
-export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 'stand' } = {}) {
+export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 'stand', headPitch = 0 } = {}) {
   const figure = new T.Group()
+  let currentParent = figure
+  let headContainer = figure
+  if (headPitch) {
+    const headPivot = new T.Group()
+    headPivot.position.set(0, 2.08, 0)
+    headPivot.rotation.x = headPitch
+    headContainer = new T.Group()
+    headContainer.position.set(0, -2.08, 0)
+    headPivot.add(headContainer)
+    figure.add(headPivot)
+  }
   const skin = partColor(fig, 'skin')
   const dye = partColor(fig, 'hair')
   const outfit = partColor(fig, 'body')
@@ -114,7 +125,7 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 
     part.position.set(...position)
     part.scale.set(...scale)
     part.rotation.set(...turn)
-    figure.add(part)
+    currentParent.add(part)
     return part
   }
   function blob(color, x, y, z, a, b, c, tilt = 0) {
@@ -128,11 +139,13 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 
     if (!asset) return false
     return mesh(side < 0 ? asset.mirrored : asset.geometry, color, position, scale, turn)
   }
+  currentParent = headContainer
   blob(skin, 0, faceY, 0, ...faceRadii)
   if (painted) {
     const blush = new T.Color(skin).lerp(new T.Color('#e87a91'), 0.42).getStyle()
     for (const cheek of cheeks) mesh(cheek, blush, [0, 0, 0], [1, 1, 1])
   }
+  currentParent = figure
   blob(skin, 0, 1.93, 0, 0.27, 0.35, 0.26)
   const bodySizes = [[0.56, 0.58, 0.43], [0.55, 0.68, 0.41], [0.61, 0.59, 0.45], [0.47, 0.65, 0.41], [0.65, 0.58, 0.43], [0.60, 0.64, 0.44], [0.60, 0.61, 0.43]]
   const bodySize = bodySizes[fig.body]
@@ -183,6 +196,7 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 
 
   const eyeSizes = [[0.095, 0.128, 0.085], [0.119, 0.137, 0.09], [0.119, 0.054, 0.08], [0.115, 0.06, 0.081], [0.11, 0.148, 0.087], [0.141, 0.141, 0.083]]
   for (const s of sides) {
+    currentParent = figure
     const custom = poseArm(pose, s)
     const spread = custom?.legSpread || 0
     blob(dark, s * (0.246 + spread * 0.5), legBottom + legHeight, 0, 0.243, legHeight, 0.255, s * (0.06 + spread * 1.4))
@@ -218,6 +232,7 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 
       if (fig.shoes === 5) blob(dark, s * 0.27, 0.42, 0.07, 0.254, 0.058, 0.26)
     }
 
+    currentParent = headContainer
     const earSizes = [[0.16, 0.23, 0.15], [0.20, 0.17, 0.16], [0.14, 0.28, 0.15], [0.20, 0.22, 0.15], [0.14, 0.17, 0.14], [0.24, 0.24, 0.15]]
     if (!external('ears', ears, [s * 0.69, 2.52, 0.012], earSizes[fig.ears], [0, 0, s * -0.13], s)) {
       blob(ears, s * 0.69, 2.52, 0.012, ...earSizes[fig.ears], s * -0.18)
@@ -255,6 +270,7 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 
     if (fig.eyes === 4) blob(eyes, s * 0.29, 2.748, 0.535, 0.128, 0.041, 0.045, s * 0.26)
   }
 
+  currentParent = headContainer
   const noseSizes = [[0.085, 0.066, 0.103], [0.112, 0.080, 0.115], [0.072, 0.114, 0.113], [0.118, 0.056, 0.092], [0.082, 0.093, 0.127]]
   const noseColor = partColor(fig, 'nose')
   if (!external('nose', noseColor, [0, 2.423, 0.583], noseSizes[fig.nose])) blob(noseColor, 0, 2.423, 0.583, ...noseSizes[fig.nose])
@@ -315,6 +331,7 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true, pose = 
   }
 
   if (fig.extras) {
+    currentParent = fig.extras === 5 ? figure : headContainer
     const placements = [
       null, [[0, 2.55, 0.60], [0.575, 0.21, 0.105]], [[0, 2.91, 0.31], [0.77, 0.14, 0.36]],
       [[0.51, 3.07, 0.38], [0.22, 0.16, 0.13]], [[0, 2.77, -0.04], [0.83, 0.61, 0.47]],

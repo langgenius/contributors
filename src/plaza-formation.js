@@ -198,14 +198,14 @@ function buildSingleLetterSlots(letter, count) {
 
 // Tier 2 (38..86): 5-tier stadium bleachers spelling crisp upright DIFY;
 // each upper row stands on a higher step so back rows are never occluded and every face stays clear.
-// Extra figures (> 38) add depth directly behind each bleacher step without blocking cutouts.
+// Extra figures (> 38) stand on an elevated staggered back-riser so their full heads and cheering arms peek out clearly.
 function buildBleacherWordSlots(count) {
   const { cells, rowCount, colCount } = wordCells(GLYPHS_5, 1.8)
   const centerCol = (colCount - 1) / 2
   const centerRow = (rowCount - 1) / 2
-  const stepX = 1.86
-  const stepZ = 2.35
-  const riseY = 2.3
+  const stepX = 1.92
+  const stepZ = 2.45
+  const riseY = 2.75
   const cellCount = cells.length
   const slots = []
 
@@ -213,9 +213,10 @@ function buildBleacherWordSlots(count) {
     const depthLayer = Math.floor(i / cellCount)
     const cell = cells[i % cellCount]
     const tierStep = (rowCount - 1) - cell.row
-    const x = (cell.col - centerCol) * stepX + depthLayer * 0.14
-    const y = 0.02 + tierStep * riseY + depthLayer * 0.42
-    const z = (cell.row - centerRow) * stepZ - depthLayer * 1.18
+    // Stagger back-row depth figures slightly sideways and raise them by ~1.38 so full faces peek over the front row.
+    const x = (cell.col - centerCol) * stepX + depthLayer * 0.52
+    const y = 0.02 + tierStep * riseY + depthLayer * 1.38
+    const z = (cell.row - centerRow) * stepZ - depthLayer * 1.15
     const isFront = depthLayer === 0
     const pose = cell.row === 0 && isFront
       ? 'cheer'
@@ -226,7 +227,9 @@ function buildBleacherWordSlots(count) {
       y,
       z,
       rotationY: 0,
+      tiltX: 0,
       tiltZ: 0,
+      headPitch: 0,
       scale: isFront ? 0.94 : 0.88,
       pose,
       layer: depthLayer,
@@ -243,23 +246,22 @@ function buildBleacherWordSlots(count) {
 }
 
 // Tier 3 (>= 87): High-precision 7-row bold DIFY stadium choreography formation on the ground plane
-// with soft glowing floor tiles; overflow adds a tight second row behind the strokes without muddying cutouts.
+// with soft glowing floor tiles; every figure tilts their head up toward the overhead camera so faces & smiles shine.
 function buildChoreographyWordSlots(count) {
   const { cells, rowCount, colCount } = wordCells(GLYPHS_7_BOLD, 1.9)
   const centerCol = (colCount - 1) / 2
   const centerRow = (rowCount - 1) / 2
-  const stepX = 1.62
-  const stepZ = 2.15
+  const stepX = 1.66
+  const stepZ = 2.2
   const cellCount = cells.length
   const slots = []
 
   for (let i = 0; i < count; i++) {
     const layer = Math.floor(i / cellCount)
     const cell = cells[i % cellCount]
-    const x = (cell.col - centerCol) * stepX + layer * 0.12
-    // Subtle terraced rise on the choreography floor keeps faces readable even in telephoto top-down view.
-    const y = 0.02 + layer * 2.18
-    const z = (cell.row - centerRow) * stepZ - layer * 0.16
+    const x = (cell.col - centerCol) * stepX + layer * 0.14
+    const y = 0.02 + layer * 2.05
+    const z = (cell.row - centerRow) * stepZ - layer * 0.28
     const isTop = i + cellCount >= count
     const pose = layer > 0 ? 'cheer' : (isTop && cell.row === 0 ? 'cheer' : 'stand')
 
@@ -268,7 +270,9 @@ function buildChoreographyWordSlots(count) {
       y,
       z,
       rotationY: 0,
+      tiltX: -0.09,
       tiltZ: 0,
+      headPitch: -0.56,
       scale: layer === 0 ? 0.88 : 0.82,
       pose,
       layer,

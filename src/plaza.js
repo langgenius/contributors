@@ -316,7 +316,7 @@ export function createPlaza(node, callbacks = {}) {
 
   const singleCamDir = new T.Vector3(0.24, 0.62, 0.75).normalize()
   const bleacherCamDir = new T.Vector3(0, 0.34, 0.94).normalize()
-  const choreoCamDir = new T.Vector3(0, 0.88, 0.47).normalize()
+  const choreoCamDir = new T.Vector3(0, 0.78, 0.62).normalize()
   const gameCamDir = new T.Vector3(0, 0.82, 0.57).normalize()
   let hasCameraPosition = false
 
@@ -343,12 +343,12 @@ export function createPlaza(node, callbacks = {}) {
       lookY = bounds.maxY * 0.48
       lookZ = bounds.centerZ
     } else if (tier === 'choreography') {
-      // Tier 3 (>= 87): Telephoto near-orthographic aerial view of the 7-row bold DIFY floor formation.
+      // Tier 3 (>= 87): Telephoto high-oblique aerial view paired with upward-tilted heads so every face greets the camera.
       fov = narrow ? 22 : 18
       dir = choreoCamDir
       halfW = bounds.spanX * 0.5 + 1.0
-      projectedHalfV = (bounds.spanZ * 0.5 + 1.0) * 0.88 + bounds.maxY * 0.42
-      lookY = bounds.maxY * 0.22
+      projectedHalfV = (bounds.spanZ * 0.5 + 1.0) * 0.78 + bounds.maxY * 0.62
+      lookY = bounds.maxY * 0.26
       lookZ = bounds.centerZ + 0.45
     } else {
       // Tier 1 (< 38): Classic oblique 3D vinyl collectible view for single italic stacked letter.
@@ -482,7 +482,8 @@ export function createPlaza(node, callbacks = {}) {
       focusedHero.visible = false
       return
     }
-    const heroModel = makeFigure(displayEntries[focusedIndex].figure, { pose: 'cheer' })
+    const slot = formationSlots[focusedIndex]
+    const heroModel = makeFigure(displayEntries[focusedIndex].figure, { pose: 'cheer', headPitch: slot?.headPitch || 0 })
     heroModel.traverse(child => {
       if (child.isMesh) child.renderOrder = 3
     })
@@ -567,10 +568,13 @@ export function createPlaza(node, callbacks = {}) {
         }
       }
 
-      const elevation = Math.max(0, st.y + st.hop - 0.02)
-      const shadowScale = Math.max(0.45, st.scale * (1 - elevation * 0.12))
+      const slot = formationSlots[i]
+      const onBleacher = mode === 'formation' && slot?.tier === 'bleachers'
+      const shadowY = onBleacher ? Math.max(0.012, st.y - 0.006) : 0.012
+      const elevation = onBleacher ? Math.max(0, st.hop) : Math.max(0, st.y + st.hop - 0.02)
+      const shadowScale = onBleacher && !slot.hasPad ? 0 : Math.max(0.45, st.scale * (1 - elevation * 0.12))
       shadowMatrix.makeScale(1.08 * shadowScale, 1, 0.82 * shadowScale)
-      shadowMatrix.setPosition(st.x, 0.012, st.z)
+      shadowMatrix.setPosition(st.x, shadowY, st.z)
       shadow.setMatrixAt(i, shadowMatrix)
     }
 
@@ -628,7 +632,7 @@ export function createPlaza(node, callbacks = {}) {
         y: slot.y,
         z: slot.z,
         yaw: selected ? 0.08 : slot.rotationY,
-        tiltX: 0,
+        tiltX: slot.tiltX || 0,
         tiltZ: slot.tiltZ,
         scale: slot.scale * (selected ? 1.14 : 1),
         hop: 0
@@ -653,11 +657,11 @@ export function createPlaza(node, callbacks = {}) {
       if (!reducedMotion) {
         const wave = Math.sin(animTime * 2.3 + slot.col * 0.65 + slot.row * 0.45)
         st.tiltZ = slot.tiltZ + (slot.layer > 0 ? wave * 0.045 : wave * 0.015)
-        st.tiltX = 0
-        st.hop = selected ? Math.abs(Math.sin(animTime * 4.2)) * 0.18 : (slot.zone === 'ring' && slot.pose === 'cheer' ? Math.max(0, wave) * 0.08 : 0)
+        st.tiltX = slot.tiltX || 0
+        st.hop = selected ? Math.abs(Math.sin(animTime * 4.2)) * 0.18 : 0
       } else {
         st.tiltZ = slot.tiltZ
-        st.tiltX = 0
+        st.tiltX = slot.tiltX || 0
         st.hop = 0
       }
     }
@@ -795,7 +799,7 @@ export function createPlaza(node, callbacks = {}) {
       st.y = lerp(start.y, slot.y, t)
       st.yaw = lerpAngle(start.yaw, selected ? 0.08 : slot.rotationY, t)
       st.tiltZ = lerp(start.tiltZ, slot.tiltZ, t)
-      st.tiltX = 0
+      st.tiltX = lerp(0, slot.tiltX || 0, t)
       st.scale = lerp(start.scale, slot.scale * (selected ? 1.14 : 1), t)
       st.hop = Math.sin(transitionProgress * Math.PI) * (slot.layer > 0 ? 1.4 : 0.65)
     }
@@ -952,7 +956,10 @@ export function createPlaza(node, callbacks = {}) {
       return
     }
 
-    const models = displayEntries.map((entry, index) => makeFigure(entry.figure, { pose: formationSlots[index].pose }))
+    const models = displayEntries.map((entry, index) => makeFigure(entry.figure, {
+      pose: formationSlots[index].pose,
+      headPitch: formationSlots[index].headPitch || 0
+    }))
     activeBatch = buildDynamicBatch(models)
     crowd.add(activeBatch.group)
     lastColorDim = -1
