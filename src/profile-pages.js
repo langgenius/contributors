@@ -3,6 +3,7 @@ import { icon } from './icons.js'
 import { imageHeight, imageWidth, profileHost, profileUrl, publicImage, publicProfile, readIndex, validSlug } from './profiles.js'
 import { recoveryPage } from './recovery-page.js'
 import { languages, makeShareUrl, xIntent } from './share.js'
+import { siteNavigation } from './site-navigation.js'
 
 const copy = {
   en: {
@@ -77,7 +78,7 @@ ${[...languages, 'x-default'].map(lang => `<link rel="alternate" hreflang="${lan
 <meta property="og:image" content="${html(image)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="${imageWidth}"><meta property="og:image:height" content="${imageHeight}"><meta property="og:image:alt" content="${html(title)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${html(title)}"><meta name="twitter:description" content="${html(description)}"><meta name="twitter:image" content="${html(image)}"><meta name="twitter:image:alt" content="${html(title)}">
 <link rel="icon" href="${hub}/brand/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="${hub}/brand/tokens.css"><link rel="stylesheet" href="${hub}/brand/profile.css">
+<link rel="stylesheet" href="${hub}/brand/tokens.css"><link rel="stylesheet" href="${hub}/brand/profile.css"><link rel="stylesheet" href="${hub}/brand/site-navigation.css">
 <script type="module" src="${hub}/assets/profile-viewer.js" crossorigin></script>
 <script type="application/ld+json">${structured}</script>
 </head>
@@ -85,8 +86,9 @@ ${[...languages, 'x-default'].map(lang => `<link rel="alternate" hreflang="${lan
 <a class="profile-skip" href="#profile-content">${strings.skip}</a>
 <header class="profile-header">
   <div class="profile-shell header-inner">
-    <a class="brand" href="${hub}/"><img src="${hub}/brand/dify.svg" alt="Dify" width="51"><span>${strings.plaza}</span></a>
-    <nav aria-label="${strings.language}">${languages.map(lang => `<a lang="${lang}" href="${html(href(lang))}"${lang === language ? ' aria-current="page"' : ''}>${labels[lang]}</a>`).join(' ')}</nav>
+    <a class="brand" href="${hub}/?lang=${language}"><img src="${hub}/brand/dify.svg" alt="Dify" width="51"><span>${strings.plaza}</span></a>
+    ${siteNavigation({ language, url: new URL(request.url), hubUrl: new URL('/', origin) })}
+    <nav class="profile-languages" aria-label="${strings.language}">${languages.map(lang => `<a lang="${lang}" href="${html(href(lang))}"${lang === language ? ' aria-current="page"' : ''}>${labels[lang]}</a>`).join(' ')}</nav>
   </div>
 </header>
 <main class="profile-shell profile-layout" id="profile-content" tabindex="-1">
