@@ -299,9 +299,9 @@ export function createPlaza(node, callbacks = {}) {
   const tempColor = new T.Color()
   const hiddenMatrix = new T.Matrix4().makeScale(0, 0, 0)
 
-  // High oblique view from the lower sky looking down onto the italic DIFY wall:
-  // separates strokes cleanly so large crowds never look noisy while preserving stacked depth.
-  const camDir = new T.Vector3(0.18, 0.85, 0.49).normalize()
+  // Pure 6-o'clock high sky view looking straight down onto the italic DIFY wall:
+  // keeps the horizontal DIFY banner level and centered while preserving italic slant and stacked depth.
+  const camDir = new T.Vector3(0, 0.84, 0.54).normalize()
   let hasCameraPosition = false
 
   function formationCamera(narrow) {
@@ -311,14 +311,14 @@ export function createPlaza(node, callbacks = {}) {
     const tanV = Math.tan((fov * Math.PI) / 360)
     const tanH = tanV * Math.max(0.65, aspect)
     const bounds = formationBounds(formationSlots)
-    const halfW = bounds.spanX * 0.5 + 1.2
-    const halfD = bounds.spanZ * 0.5 + 1.2
-    const projectedHalfV = halfD * 0.86 + bounds.maxY * 0.42
+    const halfW = bounds.spanX * 0.5 + 1.1
+    const halfD = bounds.spanZ * 0.5 + 1.1
+    const projectedHalfV = halfD * 0.84 + bounds.maxY * 0.54
     const distX = (halfW * 1.14) / tanH
-    const distY = (projectedHalfV * 1.22) / tanV
+    const distY = (projectedHalfV * 1.2) / tanV
     let dist = Math.max(16, distX, distY)
 
-    let lookX = bounds.centerX + 0.1
+    let lookX = bounds.centerX
     let lookY = bounds.maxY * 0.28
     let lookZ = bounds.centerZ + 0.55
 
