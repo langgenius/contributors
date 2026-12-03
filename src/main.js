@@ -1195,6 +1195,21 @@ else {
 if (attribution.source !== 'direct' || attribution.campaign) trackLaunch('view', language)
 
 function loadRoster() {
+  if (import.meta.env.DEV) {
+    const rawDemo = pageUrl.searchParams.get('demo')
+    if (rawDemo !== null && /^\d+$/.test(rawDemo)) {
+      const count = Math.min(200, Number(rawDemo))
+      let seed = 20261203
+      const rand = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)
+      publicEntries = Array.from({ length: count }, (_, i) => ({
+        login: `dev-${String(i + 1).padStart(3, '0')}`,
+        figure: { ...randomFigure(rand), outfit: i % 8 }
+      }))
+      rosterStatus = ''
+      focusFigure(featuredLogin)
+      return Promise.resolve()
+    }
+  }
   if (rosterRequest) return rosterRequest
   rosterStatus = 'rosterLoading'
   refreshRoster()
