@@ -787,7 +787,6 @@ export function createPlaza(node, callbacks = {}) {
     }
 
     const moveT = snap.moveProgress
-    const cheerBoost = snap.cheerBoost || 0
     for (let i = 0; i < actorStates.length; i++) {
       const actor = snap.actors[i]
       const st = actorStates[i]
@@ -800,9 +799,9 @@ export function createPlaza(node, callbacks = {}) {
         st.scale = 0.86
         st.tiltX = 0
         if (!reducedMotion) {
-          const wave = Math.sin(animTime * (4.6 + cheerBoost * 5) + actor.cheerPhase)
-          st.hop = Math.max(0, wave) * (0.22 + cheerBoost * 0.45)
-          st.tiltZ = Math.sin(animTime * 4.2 + actor.cheerPhase) * (0.08 + cheerBoost * 0.08)
+          const wave = Math.sin(animTime * 3.2 + actor.cheerPhase)
+          st.hop = Math.max(0, wave) * 0.16
+          st.tiltZ = Math.sin(animTime * 2.8 + actor.cheerPhase) * 0.06
         } else {
           st.hop = 0
           st.tiltZ = 0

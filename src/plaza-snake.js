@@ -177,7 +177,6 @@ export function createPlazaSnake({
   let stepAccumulator = 0
   let roamAccumulator = 0
   let caughtCount = 0
-  let cheerBoost = 0
 
   function queueDirection(nextDir) {
     if (!DIRECTIONS[nextDir] || status !== 'playing') return false
@@ -250,7 +249,6 @@ export function createPlazaSnake({
       joined.yaw = Math.atan2(lead.gx - joined.gx, lead.gy - joined.gy)
       snake.push(caughtIndex)
       caughtCount++
-      cheerBoost = 1
       return { event: 'caught', actorIndex: caughtIndex, length: snake.length }
     }
 
@@ -306,7 +304,6 @@ export function createPlazaSnake({
     const clampedDt = Math.min(dt, 0.1)
     elapsed += clampedDt
     stepAccumulator += clampedDt
-    cheerBoost = Math.max(0, cheerBoost - clampedDt * 1.4)
     const events = []
 
     let stepInterval = playerStepInterval(snake.length)
@@ -348,7 +345,6 @@ export function createPlazaSnake({
       caughtCount,
       remainingFree: freeIndices.length,
       spectatorCount: spectatorIndices.length,
-      cheerBoost,
       direction,
       moveProgress,
       roamInterval: roamStepInterval(snake.length),
