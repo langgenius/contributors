@@ -271,10 +271,13 @@ export function createPlaza(node, callbacks = {}) {
     color: 0xffe066,
     emissive: 0xff9f1c,
     emissiveIntensity: 0.55,
-    roughness: 0.28
+    roughness: 0.28,
+    transparent: true,
+    opacity: 1
   })
   const beacon = new T.Mesh(new T.OctahedronGeometry(0.46, 0), beaconMat)
   beacon.scale.set(0.78, 1.25, 0.78)
+  beacon.renderOrder = 12
   beacon.visible = false
 
   const arrowShape = new T.Shape()
@@ -289,6 +292,7 @@ export function createPlaza(node, callbacks = {}) {
 
   const focusedHero = new T.Group()
   focusedHero.visible = false
+  spotlightBeam.renderOrder = 2
   const arena = createArenaOverlay(SNAKE_GRID)
   scene.add(arena.group, stagePillars, stagePads, crowd, shadow, spotlight, spotlightBeam, focusedHero, beacon, headArrow)
 
@@ -506,16 +510,31 @@ export function createPlaza(node, callbacks = {}) {
     stagePillars.visible = pillarCount > 0 && mode === 'formation'
   }
 
-  function rebuildFocusedHero() {
+  function disposeFocusedHero() {
+    focusedHero.traverse(child => {
+      if (child.isMesh) child.material?.dispose()
+    })
     focusedHero.clear()
-    if (focusedIndex < 0 || !displayEntries[focusedIndex]) {
-      focusedHero.visible = false
-      return
-    }
+    focusedHero.visible = false
+  }
+
+  function rebuildFocusedHero() {
+    disposeFocusedHero()
+    if (focusedIndex < 0 || !displayEntries[focusedIndex]) return
     const slot = formationSlots[focusedIndex]
     const heroModel = makeFigure(displayEntries[focusedIndex].figure, { pose: 'cheer', headPitch: slot?.headPitch || 0 })
+    // Place the focused hero in the transparent pass at high renderOrder with full opacity + depthWrite,
+    // so it always renders cleanly ABOVE the faded crowd (which has depthWrite = false) without any haze/occlusion,
+    // while keeping crisp self-occlusion across the hero's own head, body, and accessories.
     heroModel.traverse(child => {
-      if (child.isMesh) child.renderOrder = 3
+      if (!child.isMesh) return
+      const mat = child.material.clone()
+      mat.transparent = true
+      mat.opacity = 1
+      mat.depthWrite = true
+      mat.depthTest = true
+      child.material = mat
+      child.renderOrder = 10
     })
     focusedHero.add(heroModel)
   }
@@ -524,13 +543,14 @@ export function createPlaza(node, callbacks = {}) {
     if (!activeBatch) return
     const dimming = focusDim > 0.01 && focusedIndex >= 0 && mode === 'formation'
     const mat = activeBatch.material
-    const targetOpacity = dimming ? lerp(1, 0.26, focusDim) : 1
+    const targetOpacity = dimming ? lerp(1, 0.22, focusDim) : 1
     if (mat.transparent !== dimming || mat.depthWrite !== !dimming) {
       mat.transparent = dimming
       mat.depthWrite = !dimming
       mat.needsUpdate = true
     }
     mat.opacity = targetOpacity
+    for (const mesh of activeBatch.meshes) mesh.renderOrder = dimming ? 1 : 0
 
     // Recompute per-instance tinted colors only when dim level or focused target actually changes.
     if (Math.abs(focusDim - lastColorDim) < 0.008 && focusedIndex === lastColorFocus) return
@@ -615,6 +635,12 @@ export function createPlaza(node, callbacks = {}) {
     const returnFade = mode === 'returning' ? transitionProgress : 1
     stagePads.visible = stagePads.count > 0 && showStage
     if (stagePads.visible) {
+      const padDimming = focusDim > 0.01 && mode === 'formation'
+      if (padMat.depthWrite !== !padDimming) {
+        padMat.depthWrite = !padDimming
+        padMat.needsUpdate = true
+      }
+      stagePads.renderOrder = padDimming ? 0 : 0
       padMat.opacity = lerp(0.62, 0.16, focusDim) * returnFade
     }
     stagePillars.visible = stagePillars.count > 0 && showStage
@@ -982,8 +1008,7 @@ export function createPlaza(node, callbacks = {}) {
       stagePillars.visible = false
       spotlight.visible = false
       spotlightBeam.visible = false
-      focusedHero.visible = false
-      focusedHero.clear()
+      disposeFocusedHero()
       focusDim = 0
       beacon.visible = false
       headArrow.visible = false
