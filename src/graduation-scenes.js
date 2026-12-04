@@ -9,7 +9,7 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onNavigate
   const copy = sceneMessages[language]
   const get = id => document.getElementById(id)
   const photoCanvas = get('stage'), plazaCanvas = get('wander-stage')
-  const download = get('download'), motion = get('toggle-walk')
+  const download = get('download'), motion = get('toggle-walk'), aquariumMotion = get('aquarium-toggle-walk')
   const tabs = [...get('scene-tabs').querySelectorAll('[role="tab"]')]
   const modes = [...get('scene-modes').querySelectorAll('button')]
   const community = get('community-view'), stageState = get('stage-state'), stageMessage = get('stage-message')
@@ -95,6 +95,15 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onNavigate
     motion.disabled = !canShowPeople
     get('walk-pause').hidden = paused
     get('walk-resume').hidden = !paused
+    if (aquariumMotion) {
+      aquariumMotion.disabled = !canShowPeople
+      const aqPause = get('aquarium-walk-pause'), aqResume = get('aquarium-walk-resume')
+      if (aqPause) aqPause.hidden = paused
+      if (aqResume) aqResume.hidden = !paused
+    }
+    const roster = get('roster-panel')
+    const rosterHost = view === 'aquarium' ? get('aquarium-view') : community
+    if (roster && rosterHost && !rosterHost.contains(roster)) rosterHost.append?.(roster)
     download.hidden = !takingPhoto
     if (canShowPeople && takingPhoto && !photo) {
       photo = createPhotoStage(photoCanvas, context.atlas, snapshot, context.logo, language)
@@ -112,9 +121,12 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onNavigate
     if (canShowPeople && takingPhoto) photo.draw(snapshot.contributors, selected)
 
     const panel = get(view + '-view')
-    if (!panel.contains(stageState)) {
+    const stageHost = panel.querySelector?.('.graduation-stage') ?? panel
+    const storySlot = stageHost.querySelector?.('[data-story]')
+    if (!stageHost.contains(stageState)) {
       if (panel === community) get('wander-view').before(stageState)
-      else panel.prepend(stageState)
+      else if (storySlot) storySlot.before(stageState)
+      else stageHost.prepend(stageState)
     }
     activateStory(view, panel, ready)
     const pendingView = ready && view !== 'community' && !stories.has(view)
@@ -160,10 +172,12 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onNavigate
     updateView()
   })
   for (const mode of modes) mode.addEventListener('click', () => navigate(mode.dataset.mode))
-  motion.addEventListener('click', () => {
-    paused = !paused
-    updateView()
-  })
+  for (const button of [motion, aquariumMotion]) {
+    button?.addEventListener('click', () => {
+      paused = !paused
+      updateView()
+    })
+  }
   reducedMotion.addEventListener('change', event => {
     paused = event.matches
     updateView()
@@ -201,6 +215,7 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onNavigate
     stories.clear()
     plaza = photo = snapshot = context = null
     motion.disabled = download.disabled = true
+    if (aquariumMotion) aquariumMotion.disabled = true
   }
   return {
     clear,

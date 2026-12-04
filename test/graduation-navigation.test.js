@@ -6,7 +6,18 @@ test('older scene links select the grouped views, and mode changes preserve rele
   const nodes = new Map()
   function node(id) {
     if (!nodes.has(id)) {
-      nodes.set(id, Object.assign(new EventTarget(), { dataset: {}, contains: () => false, prepend() {}, before() {} }))
+      const children = new Set()
+      nodes.set(id, Object.assign(new EventTarget(), {
+        dataset: {},
+        contains: child => children.has(child),
+        append: child => {
+          for (const host of nodes.values()) host._children?.delete(child)
+          children.add(child)
+        },
+        _children: children,
+        prepend() {},
+        before() {}
+      }))
     }
     return nodes.get(id)
   }
@@ -48,8 +59,10 @@ test('older scene links select the grouped views, and mode changes preserve rele
   assert.equal(node('aquarium-tab').getAttribute('aria-selected'), 'true')
   assert.equal(node('aquarium-view').hidden, false)
   assert.equal(node('relay-view').hidden, true)
+  assert.equal(node('aquarium-view').contains(node('roster-panel')), true)
 
   node('community-tab').dispatchEvent(new Event('click'))
+  assert.equal(node('community-view').contains(node('roster-panel')), true)
   assert.equal(plaza.getAttribute('aria-pressed'), 'true')
   photo.dispatchEvent(new Event('click'))
   assert.equal(node('community-tab').getAttribute('aria-selected'), 'true')

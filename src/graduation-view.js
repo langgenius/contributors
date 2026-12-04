@@ -79,7 +79,7 @@ document.querySelector('#app').innerHTML = `
           <div id="photo-view" hidden><canvas id="stage" width="1800" height="1040" aria-label="${view.photoCanvas}">${view.photoCanvas}</canvas></div>
           <figcaption class="graduation-caption" id="scene-hint" hidden></figcaption>
         </figure>
-        <aside class="graduation-roster" aria-labelledby="roster-title" hidden>
+        <aside id="roster-panel" class="graduation-roster" aria-labelledby="roster-title" hidden>
           <div class="graduation-roster-heading"><h2 id="roster-title">${view.roster}</h2><span id="total"></span></div>
           <div class="graduation-selection" aria-live="polite" hidden>
             <canvas class="portrait" width="144" height="168" aria-hidden="true"></canvas>
@@ -100,9 +100,19 @@ document.querySelector('#app').innerHTML = `
       <section role="tabpanel" id="relay-view" class="graduation-stage graduation-story" aria-labelledby="relay-tab" tabindex="0" hidden>
         <div data-story></div>
       </section>
-      <section role="tabpanel" id="aquarium-view" class="graduation-stage graduation-story" aria-labelledby="aquarium-tab" tabindex="0" hidden>
-        <div data-story></div>
-        <figcaption class="graduation-caption">${scene.aquariumHint}</figcaption>
+      <section role="tabpanel" id="aquarium-view" class="graduation-grid" aria-labelledby="aquarium-tab" tabindex="0" hidden>
+        <figure class="graduation-stage">
+          <div class="graduation-stage-tools">
+            <div class="graduation-stage-actions">
+              <button type="button" class="soft" id="aquarium-toggle-walk" disabled>
+                <span id="aquarium-walk-pause">${icon('pause', 16)}<span>${scene.pause}</span></span>
+                <span id="aquarium-walk-resume" hidden>${icon('play', 16)}<span>${scene.resume}</span></span>
+              </button>
+            </div>
+          </div>
+          <div data-story></div>
+          <figcaption class="graduation-caption">${scene.aquariumHint}</figcaption>
+        </figure>
       </section>
     </div>
     <div class="graduation-documentation">
