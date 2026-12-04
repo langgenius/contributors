@@ -33,7 +33,7 @@ export function contactShadow(color, opacity) {
   return new T.MeshBasicMaterial({ color, opacity, alphaMap: shadowTexture, transparent: true, depthWrite: false })
 }
 
-function seeded(seed) {
+export function seeded(seed) {
   let state = seed >>> 0
   return () => {
     state = (state * 1664525 + 1013904223) >>> 0

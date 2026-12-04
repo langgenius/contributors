@@ -83,8 +83,9 @@ function material(color) {
   return materials.get(color)
 }
 
-export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) {
+export function makeFigure(fig, { primitiveOnly = false, painted = true, articulated = false } = {}) {
   const figure = new T.Group()
+  let limb = null
   const skin = partColor(fig, 'skin')
   const dye = partColor(fig, 'hair')
   const outfit = partColor(fig, 'body')
@@ -101,6 +102,7 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) 
     part.position.set(...position)
     part.scale.set(...scale)
     part.rotation.set(...turn)
+    if (articulated && limb) part.userData.limb = limb
     figure.add(part)
     return part
   }
@@ -115,11 +117,13 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) 
     if (!asset) return false
     return mesh(side < 0 ? asset.mirrored : asset.geometry, color, position, scale, turn)
   }
+  limb = 'head'
   blob(skin, 0, faceY, 0, ...faceRadii)
   if (painted) {
     const blush = new T.Color(skin).lerp(new T.Color('#e87a91'), 0.42).getStyle()
     for (const cheek of cheeks) mesh(cheek, blush, [0, 0, 0], [1, 1, 1])
   }
+  limb = null
   blob(skin, 0, 1.93, 0, 0.27, 0.35, 0.26)
   const bodySizes = [[0.56, 0.58, 0.43], [0.55, 0.68, 0.41], [0.61, 0.59, 0.45], [0.47, 0.65, 0.41], [0.65, 0.58, 0.43], [0.60, 0.64, 0.44], [0.60, 0.61, 0.43]]
   const bodySize = bodySizes[fig.body]
@@ -173,12 +177,15 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) 
     const armPoses = [[0.57, 1.36, 0.00, 0.27], [0.67, 1.50, 0.04, 0.58], [0.56, 1.39, 0.19, -0.22], [0.59, 1.46, 0.07, 0.35], [0.60, 1.41, -0.10, 0.48]]
     const [ax, ay, az, angle] = armPoses[fig.arms]
     const handX = ax + Math.sin(angle) * 0.28
+    limb = s < 0 ? 'leftLeg' : 'rightLeg'
     blob(dark, s * 0.246, legBottom + legHeight, 0, 0.243, legHeight, 0.255, s * 0.06)
     blob(dark, s * 0.271, 0.45, -0.028, 0.115, 0.27, 0.13)
+    limb = s < 0 ? 'leftArm' : 'rightArm'
     blob(arms, s * (ax + 0.26) / 2, ay + 0.12, az * 0.60, (ax - 0.26) / 2 + 0.12, 0.153, 0.158, s * angle * 0.18)
     const fittedArm = external('arms', arms, [s * ax, ay + 0.067, az], [0.21, 0.35, 0.23], [0, 0, s * angle], s)
     blob(arms, s * ax, ay + 0.10, az, ...(fittedArm ? [0.166, 0.305, 0.175] : [0.22, 0.39, 0.24]), s * angle)
     blob(skin, s * handX, ay - (fig.arms === 4 && fittedArm ? 0.30 : 0.25), az + 0.012, 0.145, 0.17, 0.147, s * angle)
+    limb = s < 0 ? 'leftLeg' : 'rightLeg'
     const foot = [s * 0.282, shoeFloor + sy, 0.12]
     if (!external('shoes', shoeColor, foot, [sx, sy, sz], [0, s * 0.095, 0], s)) {
       blob(shoeColor, ...foot, sx, sy, sz)
@@ -187,6 +194,7 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) 
       if (fig.shoes === 5) blob(dark, s * 0.27, 0.42, 0.07, 0.254, 0.058, 0.26)
     }
 
+    limb = 'head'
     const earSizes = [[0.16, 0.23, 0.15], [0.20, 0.17, 0.16], [0.14, 0.28, 0.15], [0.20, 0.22, 0.15], [0.14, 0.17, 0.14], [0.24, 0.24, 0.15]]
     if (!external('ears', ears, [s * 0.69, 2.52, 0.012], earSizes[fig.ears], [0, 0, s * -0.13], s)) {
       blob(ears, s * 0.69, 2.52, 0.012, ...earSizes[fig.ears], s * -0.18)
@@ -284,6 +292,7 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) 
   }
 
   if (fig.extras) {
+    limb = fig.extras === 5 ? null : 'head'
     const placements = [
       null, [[0, 2.55, 0.60], [0.575, 0.21, 0.105]], [[0, 2.91, 0.31], [0.77, 0.14, 0.36]],
       [[0.51, 3.07, 0.38], [0.22, 0.16, 0.13]], [[0, 2.77, -0.04], [0.83, 0.61, 0.47]],
@@ -322,6 +331,28 @@ export function makeFigure(fig, { primitiveOnly = false, painted = true } = {}) 
           break
       }
     }
+  }
+  if (articulated) {
+    const pivots = {
+      head: [0, 1.93, 0],
+      leftArm: [-0.46, 1.54, 0],
+      rightArm: [0.46, 1.54, 0],
+      leftLeg: [-0.25, 1.05, 0],
+      rightLeg: [0.25, 1.05, 0]
+    }
+    const rig = {}
+    for (const [name, pos] of Object.entries(pivots)) {
+      const g = new T.Group()
+      g.position.set(...pos)
+      figure.add(g)
+      rig[name] = g
+    }
+    figure.updateMatrixWorld(true)
+    for (const child of [...figure.children]) {
+      const target = rig[child.userData?.limb]
+      if (target) target.attach(child)
+    }
+    figure.userData.rig = rig
   }
   return figure
 }

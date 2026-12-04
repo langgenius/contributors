@@ -1,7 +1,7 @@
 import { messages } from './locale.js'
 import { sceneMessages } from './graduation-scene-messages.js'
 
-const scenes = ['plaza', 'photo', 'premiere', 'relay']
+const scenes = ['plaza', 'photo', 'premiere', 'relay', 'aquarium']
 const labels = {
   en: { releases: 'Releases', roam: 'Free roam', reviews: 'PR review roundtable' },
   'zh-CN': { releases: '版本', roam: '自由广场', reviews: 'PR 评审圆桌' },
@@ -13,6 +13,7 @@ function navigation({ language, url, releasePage = false, hubUrl, current }) {
   const site = messages[lang], scene = sceneMessages[lang]
   const query = new URL(url).searchParams
   const tag = releasePage && query.get('release')
+  const demo = import.meta.env?.DEV ? query.get('demo') : null
   const underlyingScene = [query.get('scene'), current].find(key => scenes.includes(key))
   const home = releasePage || hubUrl ? './?lang=' + lang : ''
 
@@ -21,6 +22,7 @@ function navigation({ language, url, releasePage = false, hubUrl, current }) {
     if (tag) params.set('release', tag)
     if (destination) params.set('scene', destination)
     if (reviews) params.set('review', 'list')
+    if (demo !== null) params.set('demo', demo)
     return (releasePage ? '?' : 'graduation.html?') + params
   }
 
@@ -31,6 +33,7 @@ function navigation({ language, url, releasePage = false, hubUrl, current }) {
     ['photo', site.classPhoto, releaseLink('photo')],
     ['premiere', scene.premiere, releaseLink('premiere')],
     ['relay', scene.relay, releaseLink('relay')],
+    ['aquarium', scene.aquarium, releaseLink('aquarium')],
     ['reviews', labels[lang].reviews, releaseLink(releasePage ? underlyingScene : null, true)]
   ]
   return {

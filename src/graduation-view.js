@@ -55,6 +55,7 @@ document.querySelector('#app').innerHTML = `
             <button type="button" class="picker-tab" role="tab" data-scene="photo" id="photo-tab" aria-controls="photo-view" aria-selected="false" tabindex="-1">${view.photo}</button>
             <button type="button" class="picker-tab" role="tab" data-scene="premiere" id="premiere-tab" aria-controls="premiere-view" aria-selected="false" tabindex="-1">${scene.premiere}</button>
             <button type="button" class="picker-tab" role="tab" data-scene="relay" id="relay-tab" aria-controls="relay-view" aria-selected="false" tabindex="-1">${scene.relay}</button>
+            <button type="button" class="picker-tab" role="tab" data-scene="aquarium" id="aquarium-tab" aria-controls="aquarium-view" aria-selected="false" tabindex="-1">${scene.aquarium}</button>
           </div>
           <button type="button" class="soft" id="open-house" disabled>${icon('house', 17)}${view.reviewPicker}</button>
         </div>
@@ -71,6 +72,7 @@ document.querySelector('#app').innerHTML = `
           </div>
           <div role="tabpanel" id="premiere-view" aria-labelledby="premiere-tab" hidden></div>
           <div role="tabpanel" id="relay-view" aria-labelledby="relay-tab" hidden></div>
+          <div role="tabpanel" id="aquarium-view" aria-labelledby="aquarium-tab" hidden></div>
         </div>
         <figcaption class="graduation-caption" id="scene-caption" hidden>
           <span id="scene-hint" class="lookup-help">${scene.plazaHint}</span>

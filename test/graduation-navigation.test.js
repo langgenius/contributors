@@ -8,7 +8,7 @@ test('release navigation and scene tabs share the active scene before the roster
     if (!nodes.has(id)) nodes.set(id, new EventTarget())
     return nodes.get(id)
   }
-  const tabs = ['plaza', 'photo', 'premiere', 'relay'].map(scene => {
+  const tabs = ['plaza', 'photo', 'premiere', 'relay', 'aquarium'].map(scene => {
     const tab = node(scene + '-tab')
     tab.dataset = { scene }
     const attributes = new Map([['aria-controls', scene + '-view']])
@@ -39,6 +39,12 @@ test('release navigation and scene tabs share the active scene before the roster
   assert.equal(node('relay-tab').getAttribute('aria-selected'), 'true')
   assert.equal(node('premiere-view').hidden, true)
 
+  node('aquarium-tab').dispatchEvent(new Event('click'))
+  assert.equal(url.search, '?release=1.0.0&lang=ja&scene=aquarium')
+  assert.equal(node('aquarium-tab').getAttribute('aria-selected'), 'true')
+  assert.equal(node('aquarium-view').hidden, false)
+  assert.equal(node('relay-view').hidden, true)
+
   // Back/forward also supports older photo history entries with no scene parameter.
   url.searchParams.delete('scene')
   history.state.graduationPhotoView = true
@@ -46,5 +52,5 @@ test('release navigation and scene tabs share the active scene before the roster
   assert.equal(node('photo-view').hidden, false)
   history.state = null
   scenes.restoreLocation()
-  assert.deepEqual(changes, ['premiere', 'relay', 'photo', 'plaza'])
+  assert.deepEqual(changes, ['premiere', 'relay', 'aquarium', 'photo', 'plaza'])
 })

@@ -4,6 +4,7 @@ import { sceneMessages } from './graduation-scene-messages.js'
 import { versionLabel } from './graduation-data.js'
 import { createPremiere } from './graduation-premiere.js'
 import { createRelay } from './graduation-relay.js'
+import { createAquarium } from './graduation-aquarium/index.js'
 import { saveFile } from './share.js'
 
 export function createGraduationScenes({ onMember, onHouse, onReview, onSceneChange, onExportError, subscribeMerges, loadSnapshot, language }) {
@@ -14,7 +15,9 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onSceneCha
   const tabs = [...get('scene-tabs').querySelectorAll('[role="tab"]')]
   const stories = new Map()
   const options = { language, onMember, onHouse, onReview, subscribeMerges, loadSnapshot }
-  const factories = { premiere: createPremiere, relay: createRelay }
+  const factories = { premiere: createPremiere, relay: createRelay, aquarium: createAquarium }
+  // Scenes that keep animating until the viewer stops them, so the pause button applies.
+  const animatedScenes = new Set(['plaza', 'aquarium'])
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let paused = reducedMotion.matches
   let activeScene = readScene()
@@ -35,19 +38,23 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onSceneCha
       get(tab.getAttribute('aria-controls')).hidden = !active
     }
     const wandering = activeScene === 'plaza'
-    motion.hidden = !wandering
-    motion.disabled = !plaza
+    motion.hidden = !animatedScenes.has(activeScene)
+    motion.disabled = wandering ? !plaza : !context
     motion.textContent = paused ? copy.resume : copy.pause
-    get('scene-hint').textContent = wandering ? copy.plazaHint : activeScene === 'photo' ? copy.photoHint : ''
+    // Hint keys are named after their scene, so a new scene needs copy, not a branch.
+    get('scene-hint').textContent = copy[activeScene + 'Hint'] ?? ''
     plaza?.setPaused(!wandering || paused)
     if (activeScene === 'photo' && photo) photo.draw(snapshot.contributors, selected)
     if (context && Object.hasOwn(factories, activeScene) && !stories.has(activeScene)) {
       const story = factories[activeScene](get(activeScene + '-view'), options)
       stories.set(activeScene, story)
       story.show(context)
-      story.select?.(selected)
+      story.select?.(selected, false)
     }
-    for (const [name, story] of stories) story.setActive(name === activeScene)
+    for (const [name, story] of stories) {
+      story.setPaused?.(paused)
+      story.setActive(name === activeScene)
+    }
   }
 
   function restoreLocation() {
@@ -142,11 +149,11 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onSceneCha
       context = { ...context, releases }
       stories.get('relay')?.show(context)
     },
-    select(index) {
+    select(index, interactive = false) {
       selected = index
       plaza?.select(index)
       if (activeScene === 'photo' && photo) photo.draw(snapshot.contributors, index)
-      stories.get('relay')?.select(index)
+      for (const story of stories.values()) story.select?.(index, interactive)
     }
   }
 }

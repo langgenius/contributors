@@ -15,11 +15,11 @@ test('home navigation links to each release experience under the deployment dire
   const [primary, releaseMenu] = siteNavigation(options).split('<details class="release-navigation">')
   assert.deepEqual([...primary.matchAll(/data-destination="([^"]+)"/g)].map(match => match[1]), ['studio', 'plaza'])
   assert.match(releaseMenu, /<summary>版本<\/summary>/)
-  assert.deepEqual([...releaseMenu.matchAll(/data-destination="([^"]+)"/g)].map(match => match[1]), ['roam', 'photo', 'premiere', 'relay', 'reviews'])
-  assert.deepEqual(Object.keys(nav), ['studio', 'plaza', 'roam', 'photo', 'premiere', 'relay', 'reviews'])
+  assert.deepEqual([...releaseMenu.matchAll(/data-destination="([^"]+)"/g)].map(match => match[1]), ['roam', 'photo', 'premiere', 'relay', 'aquarium', 'reviews'])
+  assert.deepEqual(Object.keys(nav), ['studio', 'plaza', 'roam', 'photo', 'premiere', 'relay', 'aquarium', 'reviews'])
   assert.deepEqual([nav.studio.href, nav.plaza.href], ['#studio', '#plaza'])
   assert.deepEqual(Object.values(nav).filter(entry => entry.current).map(entry => entry.text), ['捏人'])
-  for (const [key, scene] of Object.entries({ roam: 'plaza', photo: 'photo', premiere: 'premiere', relay: 'relay' })) {
+  for (const [key, scene] of Object.entries({ roam: 'plaza', photo: 'photo', premiere: 'premiere', relay: 'relay', aquarium: 'aquarium' })) {
     const target = new URL(nav[key].href, url)
     assert.equal(target.pathname, '/community/graduation.html')
     assert.deepEqual(Object.fromEntries(target.searchParams), { lang: 'zh-CN', scene })
@@ -33,7 +33,7 @@ test('release links preserve a pinned release and roundtable context without lea
   url.searchParams.set('release', 'v1/preview&A')
   const nav = links({ url, language: 'ja', releasePage: true, current: 'reviews' })
   assert.equal(new URL(nav.studio.href, url).href, 'https://dify.example/community/?lang=ja#studio')
-  for (const key of ['roam', 'photo', 'premiere', 'relay', 'reviews']) {
+  for (const key of ['roam', 'photo', 'premiere', 'relay', 'aquarium', 'reviews']) {
     const params = new URL(nav[key].href, url).searchParams
     assert.equal(params.get('release'), 'v1/preview&A')
     assert.equal(params.get('lang'), 'ja')

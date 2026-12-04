@@ -80,7 +80,7 @@ const house = createGraduationHouse(get('open-house'), graduationLanguage, feed,
   onOpen: setReviewRoute, releasePicker: get('release-picker')
 })
 const scenes = createGraduationScenes({
-  onMember: index => selectMember(index, true), onHouse: house.open, onReview, onSceneChange: updateNavigation,
+  onMember: index => selectMember(index, true, true), onHouse: house.open, onReview, onSceneChange: updateNavigation,
   onExportError: message => setStatus(message, 'error'),
   subscribeMerges: feed.subscribe, loadSnapshot: loadGraduationSnapshot, language: graduationLanguage
 })
@@ -127,7 +127,7 @@ function renderRows() {
   list.replaceChildren(...rows)
 }
 
-function selectMember(index, locate = false) {
+function selectMember(index, locate = false, interactive = false) {
   const member = snapshot?.contributors[index]
   if (!member) return
   selected = index
@@ -148,7 +148,7 @@ function selectMember(index, locate = false) {
         - (list.clientHeight - row.clientHeight) / 2
     }
   }
-  scenes.select(index)
+  scenes.select(index, interactive)
 }
 
 function releaseHeading(entry) {
@@ -471,7 +471,7 @@ window.addEventListener('popstate', restoreLocation)
 search.addEventListener('input', () => { if (snapshot) renderRows() })
 list.addEventListener('click', event => {
   const row = event.target.closest('.member')
-  if (row) selectMember(Number(row.dataset.index))
+  if (row) selectMember(Number(row.dataset.index), false, true)
 })
 
 async function loadDirectory() {

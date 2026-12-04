@@ -79,7 +79,7 @@
 .graduation-photo { margin: 0; }
 .graduation-scene-tools { flex-wrap: wrap; margin-bottom: var(--space-3); }
 .graduation-scene-tools:has(.picker-tabs[hidden]) { justify-content: flex-end; }
-.graduation-scene-tools .picker-tabs { grid-template-columns: repeat(4, minmax(0, auto)); max-width: 100%; }
+.graduation-scene-tools .picker-tabs { grid-template-columns: repeat(5, minmax(0, auto)); max-width: 100%; }
 .graduation-scene-tools .picker-tab { min-height: var(--control-size); padding-inline: var(--space-3); }
 .graduation-scene-tools #open-house { min-height: var(--control-size); }
 .graduation-caption {
@@ -101,6 +101,16 @@
   border-radius: var(--radius-control);
   background: var(--accent);
   cursor: pointer;
+}
+.aquarium-wrap { position: relative; }
+.graduation-photo canvas.aquarium-hud {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  border-color: transparent;
+  background: transparent;
+  pointer-events: none;
+  cursor: default;
 }
 
 .graduation-visual-state {
