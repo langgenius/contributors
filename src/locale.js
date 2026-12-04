@@ -1,7 +1,7 @@
 import { colorDefaults, colors, paletteLabels, partLabels, styles } from './options.js'
 
 const english = {
-  classPhoto: 'Release class photo',
+  releasesNav: 'Releases',
   brand: 'Contributor Plaza', studioNav: 'Studio', plazaNav: 'Plaza', nav: 'Main navigation', language: 'Language', skip: 'Skip to content',
   heroLine1: 'Make your', heroLine2: 'Dify figure.',
   intro: 'Find your first Dify contribution, then make a 3D figure to share or print.',
@@ -52,7 +52,7 @@ const english = {
 }
 
 const chinese = {
-  classPhoto: '版本毕业照',
+  releasesNav: '版本',
   brand: '贡献者广场', studioNav: '捏人', plazaNav: '广场', nav: '主导航', language: '语言', skip: '跳到正文',
   heroLine1: '捏个自己的', heroLine2: 'Dify 小人',
   intro: '找到你给 Dify 的第一份贡献，捏个 3D 小人，分享或打印出来留个纪念。',
@@ -116,7 +116,7 @@ const chinese = {
 }
 
 const japanese = {
-  classPhoto: 'リリースの集合写真',
+  releasesNav: 'リリース',
   brand: 'コントリビューター広場', studioNav: 'スタジオ', plazaNav: '広場', nav: 'メインメニュー', language: '言語', skip: '本文へ移動',
   heroLine1: '自分だけの', heroLine2: 'Dify フィギュア',
   intro: 'Dify への最初の貢献を探して、記念の 3D フィギュアを作ってみませんか。シェアもプリントもできます。',
@@ -194,7 +194,23 @@ export const messages = {
     shareImageError: 'Couldn’t prepare the image. You can retry or share the link.',
     shareLinkOnly: 'Share link on X', shareRetry: 'Retry image',
     shareNativeError: 'Couldn’t open device sharing. Download the image to attach it in X.',
-    shareFigureText: login => login ? `Check out ${login}’s figure in the Dify Contributor Plaza.` : 'Check out this figure from the Dify Contributor Plaza.'
+    shareFigureText: login => login ? `Check out ${login}’s figure in the Dify Contributor Plaza.` : 'Check out this figure from the Dify Contributor Plaza.',
+    formationTag: label => label === 'DIFY' ? 'Full wall · DIFY' : `Wall · ${label}`,
+    snakeHint: 'Press Space or arrows to start snake',
+    snakePickHint: 'Click a figure or pick from the roster to play',
+    snakeStart: 'Start snake',
+    snakeTime: 'Survived',
+    snakeTeam: 'Train',
+    snakeRoaming: 'Crowd is scattering!',
+    snakeCaught: login => login ? `@${login} joined the train!` : '+1 joined the train!',
+    snakeOverWall: 'Hit the plaza wall!',
+    snakeOverSelf: 'Bumped into your own train!',
+    snakeGoalSpawned: 'Everyone’s on board! Head into the Dify portal GOAL!',
+    snakeVictoryTitle: 'GOAL! Full crew assembled',
+    snakeVictoryTeaser: 'The final Easter egg is still a mystery—come dream it up and build what happens next with us!',
+    snakeCoCreate: 'Co-create on GitHub',
+    snakeReset: 'Reset formation',
+    snakeAgain: 'Play again'
   },
   'zh-CN': { ...chinese,
     publish: '发布到广场', publishing: '正在准备你的小人…', viewPublished: '打开公开主页',
@@ -210,7 +226,23 @@ export const messages = {
     shareImageError: '图片生成失败。你可以重试，也可以先分享链接。',
     shareLinkOnly: '在 X 分享链接', shareRetry: '重新生成图片',
     shareNativeError: '没能打开系统分享。你可以下载图片，在 X 发帖时上传。',
-    shareFigureText: login => login ? `来看看 ${login} 在 Dify 贡献者广场的小人。` : '来看看 Dify 贡献者广场里的这个小人。'
+    shareFigureText: login => login ? `来看看 ${login} 在 Dify 贡献者广场的小人。` : '来看看 Dify 贡献者广场里的这个小人。',
+    formationTag: label => label === 'DIFY' ? '全拼人墙 · DIFY' : `字母人墙 · ${label}`,
+    snakeHint: '按方向键或空格，变身火车头开玩',
+    snakePickHint: '点选广场小人或右侧名单，按空格可开火车',
+    snakeStart: '开始贪吃蛇',
+    snakeTime: '存活',
+    snakeTeam: '队伍',
+    snakeRoaming: '大家开始四处乱跑了！',
+    snakeCaught: login => login ? `@${login} 上车了！` : '新队友上车了！',
+    snakeOverWall: '撞到广场围墙了！',
+    snakeOverSelf: '撞到自己的队伍了！',
+    snakeGoalSpawned: '全员上车！冲进蓝白 Dify 传送门 GOAL！',
+    snakeVictoryTitle: 'GOAL! 全员集结通关',
+    snakeVictoryTeaser: '终极彩蛋还在神秘施工中……欢迎来 GitHub 一起脑洞共创，下一个惊喜由你决定！',
+    snakeCoCreate: '去 GitHub 一起共创',
+    snakeReset: 'Reset 回到方阵',
+    snakeAgain: '再来一局'
   },
   ja: { ...japanese,
     publish: '広場に公開する', publishing: 'フィギュアを準備しています…', viewPublished: '公開プロフィールを開く',
@@ -226,6 +258,22 @@ export const messages = {
     shareImageError: '画像を用意できませんでした。再試行するか、リンクをシェアできます。',
     shareLinkOnly: 'X でリンクをシェア', shareRetry: '画像を再作成',
     shareNativeError: '共有メニューを開けませんでした。画像をダウンロードして、X の投稿に添付できます。',
-    shareFigureText: login => login ? `Dify のコントリビューター広場で ${login} さんのフィギュアを見つけました。` : 'Dify のコントリビューター広場で見つけたフィギュアです。'
+    shareFigureText: login => login ? `Dify のコントリビューター広場で ${login} さんのフィギュアを見つけました。` : 'Dify のコントリビューター広場で見つけたフィギュアです。',
+    formationTag: label => label === 'DIFY' ? 'フル陣形 · DIFY' : `フォーメーション · ${label}`,
+    snakeHint: 'スペースまたは矢印キーでスネーク開始',
+    snakePickHint: 'フィギュアや名簿から選んでスペースで開始',
+    snakeStart: 'スタート',
+    snakeTime: '生存',
+    snakeTeam: '列車',
+    snakeRoaming: 'みんな逃げ出した！',
+    snakeCaught: login => login ? `@${login} が合流！` : '新しい仲間が合流！',
+    snakeOverWall: '壁にぶつかりました！',
+    snakeOverSelf: '自分の列にぶつかりました！',
+    snakeGoalSpawned: '全員合流！青と白の Dify ゲート GOAL へ！',
+    snakeVictoryTitle: 'GOAL! 全員集合クリア',
+    snakeVictoryTeaser: '最終イースターエッグはただいま秘密で準備中… GitHub で一緒にアイデアを形にしませんか？',
+    snakeCoCreate: 'GitHub で一緒に作る',
+    snakeReset: '陣形に戻る',
+    snakeAgain: 'もう一度'
   }
 }
