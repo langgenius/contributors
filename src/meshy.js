@@ -132,12 +132,8 @@ export async function loadParts(base, selection = null) {
   const wanted = figures && new Set(figures.flatMap(figure => Object.keys(counts).map(part => `${part}:${figure[part]}`)))
   const entries = wanted ? manifest.filter(({ part, index }) => wanted.has(`${part}:${index}`)) : manifest
   let loaded = 0
-  // A bound on requests in flight, not on main-thread work: each part is parsed, fitted
-  // and trimmed inside its own response handler either way. 53 parts go from 14 waves to 4,
-  // and the ceiling is shared by every caller of loadParts.
-  const BATCH = 16
-  for (let i = 0; i < entries.length; i += BATCH) {
-    const results = await Promise.all(entries.slice(i, i + BATCH).map(entry => loadPart(base, entry)))
+  for (let i = 0; i < entries.length; i += 4) {
+    const results = await Promise.all(entries.slice(i, i + 4).map(entry => loadPart(base, entry)))
     loaded += results.reduce((count, result) => count + result, 0)
   }
   return loaded
