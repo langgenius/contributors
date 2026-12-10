@@ -5,6 +5,15 @@ import test from 'node:test'
 import { graduationApi } from '../src/graduation-api.js'
 import { fetchReviewPage, linkedReviewNumber, reviewLink, roundtableCast, roundtableSeats } from '../src/graduation-roundtable-data.js'
 
+// D1 takes ?NNN placeholders with the same positional bind list as bare ?, repeating a value
+// wherever its index appears. node:sqlite treats ?NNN as a named parameter instead, so expand
+// them back to bare ? and bind the matching value per occurrence.
+const d1Statement = (sql, query, args) => {
+  const order = []
+  const text = query.replace(/\?(\d+)/g, (_, index) => (order.push(Number(index) - 1), '?'))
+  return { statement: sql.prepare(text), values: order.length ? order.map(i => args[i]) : args }
+}
+
 test('review links stay in the selected release and language and reject invalid PR numbers', () => {
   const page = new URL('https://plaza.example/graduation.html?lang=ja&scene=premiere')
   const link = reviewLink(page, '1.0.0', 14412)
@@ -42,8 +51,8 @@ function cache(t, upstream) {
     .run(repository, release.tag, JSON.stringify([null, merge.mergeSha, release.updatedAt]), JSON.stringify([merge]))
   t.mock.method(globalThis, 'fetch', upstream)
   const env = { DB: { prepare: query => ({ bind: (...args) => ({
-    first: () => db.prepare(query).get(...args) || null,
-    run: () => db.prepare(query).run(...args)
+    first: () => { const { statement, values } = d1Statement(db, query, args); return statement.get(...values) || null },
+    run: () => { const { statement, values } = d1Statement(db, query, args); return statement.run(...values) }
   }) }) } }
   const path = 'https://example.org/api/graduation/releases/1.0.0/merges/'
   const request = (number, page, method, ctx) =>

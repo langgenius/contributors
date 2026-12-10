@@ -88,7 +88,7 @@ export function framePlazaCamera(camera, bounds, width, height, bottomInset = 0)
   camera.updateProjectionMatrix()
 }
 
-function easeOutCubic(t) {
+export function easeOutCubic(t) {
   return 1 - (1 - t) ** 3
 }
 

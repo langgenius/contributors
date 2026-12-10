@@ -14,6 +14,7 @@ import {
   toWorldLen, toWorldX, toWorldY
 } from './geometry.js'
 import { SWIM_MODES, createAquariumSwimAtlas } from './swimmers.js'
+import { easeOutCubic } from '../plaza.js'
 
 const blue = '#0033ff'
 const ink = '#192957'
@@ -46,6 +47,13 @@ function setQuadUV(geo, col, row, cols, rows, flip, padU = 0, padV = 0) {
   uv.needsUpdate = true
 }
 
+// How long one contributor takes to reach full size, and the window the whole crowd
+// arrives over. Staggered by depth it reads as divers descending from the surface rather
+// than as every figure switching on at once.
+const REVEAL_RISE = 0.26
+const REVEAL_SPAN = 0.6
+const REVEAL_TOTAL = REVEAL_SPAN + REVEAL_RISE
+
 function makeSwimmers(contributors, atlas) {
   const total = contributors.length
   return contributors.map((member, index) => {
@@ -73,6 +81,7 @@ function makeSwimmers(contributors, atlas) {
       turnTimer: 0.4 + rz * 2.4,
       phase: rz * Math.PI * 2,
       swimCycle: rz * 6,
+      revealDelay: 0,
       flip: dir < 0,
       state: 'swimming',
       hopTimer: 0,
@@ -95,6 +104,10 @@ export function createAquariumStage(canvas, atlas, snapshot, {
 
   // Initialize real Three.js 3D front-view renderer (falls back gracefully in headless tests)
   let renderer = null, scene = null, camera = null, diorama = null, swimAtlas = null
+  // Contributors are drawn only once their swim/float sheets exist: the class-photo tile is
+  // a still pose, so showing it first reads as a tank full of statues. revealAt is when the
+  // sheets landed, which the stagger below measures from.
+  let revealAt = 0
   let raycaster = null
   const sheetTextures = new WeakMap()
   const swimAbort = new AbortController()
@@ -138,8 +151,16 @@ export function createAquariumStage(canvas, atlas, snapshot, {
     camera.position.copy(CAMERA_POSITION)
     camera.lookAt(CAMERA_TARGET)
 
+    // Kicked off before the diorama and quads so its first round trip overlaps their
+    // construction. After the renderer, so a lost context skips the bake entirely. Resolved
+    // to null rather than rejected: a throw further down this block would otherwise leave
+    // the rejection unhandled.
+    const swimJob = createAquariumSwimAtlas(assetBase, snapshot.contributors, claims, swimAbort.signal)
+      .catch(() => null)
+
     diorama = createAquariumDiorama(scene)
     raycaster = new T.Raycaster()
+    swimmerGroup.visible = false
     scene.add(swimmerGroup)
 
     // Create one lightweight textured 3D quad per contributor
@@ -162,15 +183,18 @@ export function createAquariumStage(canvas, atlas, snapshot, {
       p.mesh = mesh
     }
 
-    // Asynchronously bake real 3D multi-frame swimming & swim-ring pose atlases
-    createAquariumSwimAtlas(assetBase, snapshot.contributors, claims, swimAbort.signal)
-      .then(built => {
-        if (disposed) { built.dispose(); return }
-        swimAtlas = built
-        for (const p of swimmers) p.lastKey = ''
-        paint()
-      })
-      .catch(() => {})
+    swimJob.then(built => {
+      if (!built || disposed) { built?.dispose(); return }
+      swimAtlas = built
+      revealAt = animTime
+      // Shallowest first, so the tank fills downwards from the waterline.
+      const order = [...swimmers].sort((a, b) => a.y - b.y)
+      const step = REVEAL_SPAN / Math.max(1, order.length - 1)
+      order.forEach((p, rank) => { p.revealDelay = rank * step })
+      swimmerGroup.visible = true
+      for (const p of swimmers) p.lastKey = ''
+      paint()
+    })
   } catch {
     // No WebGL (headless tests, blocked contexts): the HUD layer still renders.
     renderer = null
@@ -400,7 +424,13 @@ export function createAquariumStage(canvas, atlas, snapshot, {
     }
   }
 
-  function applySwimmerPose(p, wx, wy, wz, heightPx, mode) {
+  // 0 before this contributor's turn, 1 once fully grown, eased so each one settles into
+  // size instead of snapping to it. The caller decides whether the stagger is still running.
+  function revealFactor(p, elapsed) {
+    return easeOutCubic(clamp((elapsed - p.revealDelay) / REVEAL_RISE, 0, 1))
+  }
+
+  function applySwimmerPose(p, wx, wy, wz, heightPx, mode, reveal = 1) {
     const mesh = p.mesh
     if (!mesh) return
     let tex, col, row, cols, rows, ratio = MODE_RATIO[mode], flip = p.flip
@@ -430,7 +460,9 @@ export function createAquariumStage(canvas, atlas, snapshot, {
 
     const hWorld = toWorldLen(heightPx * (mode === 'swim' ? 1.4 : 1.08))
     const wWorld = hWorld * ratio
-    mesh.scale.set(wWorld, hWorld, 1)
+    // Only the drawn size grows in: position and the nameplate anchor below stay put, so a
+    // diver does not slide into place as well as scale up.
+    mesh.scale.set(wWorld * reveal, hWorld * reveal, 1)
     mesh.position.set(wx, wy + (mode === 'stand' ? hWorld * 0.48 : 0), wz)
     // Roll inside the frame the yaw already established at mesh creation. One Euler.set
     // fires the quaternion rebuild once instead of once per component written.
@@ -479,7 +511,12 @@ export function createAquariumStage(canvas, atlas, snapshot, {
     // Active contributor nameplate with a tail, so it clearly belongs to one swimmer.
     activeNameplate = null
     const hooked = boat.targetIndex >= 0 ? swimmers[boat.targetIndex] : null
-    const focus = (hooked?.state === 'showcasing' ? hooked : null) || swimmers[hovered] || swimmers[selected]
+    const candidate = (hooked?.state === 'showcasing' ? hooked : null) || swimmers[hovered] || swimmers[selected]
+    // A plate needs its diver on screen. The group flag covers the window before the sheets
+    // land, because deck and showcasing swimmers set their own visibility; the mesh flag
+    // covers the stagger. Without WebGL there is no mesh and the HUD is the whole scene.
+    const onScreen = candidate?.mesh ? swimmerGroup.visible && candidate.mesh.visible : Boolean(candidate)
+    const focus = onScreen ? candidate : null
     if (focus) {
       const label = `@${focus.login}`
       hudCtx.font = '600 15px "Helvetica Neue", sans-serif'
@@ -513,13 +550,22 @@ export function createAquariumStage(canvas, atlas, snapshot, {
       diorama.boatGroup.rotation.z = -boat.roll
       diorama.boatTurret.rotation.y = boat.facing >= 0 ? 0 : Math.PI
 
-      // Sync underwater & returning swimmers
+      // Sync underwater & returning swimmers. The reveal is a one-off, so once its window
+      // has passed the frame stops evaluating the curve. Stillness or a paused stage skip it
+      // outright: animTime does not advance while paused, and a stage paused across the bake
+      // would otherwise hold an empty tank until it resumed.
+      const elapsed = animTime - revealAt
+      const staggering = swimAtlas && !stillness && !paused && elapsed < REVEAL_TOTAL
       for (const p of swimmers) {
         if (p.state === 'swimming' || p.state === 'returning') {
-          if (p.mesh) p.mesh.visible = true
+          const reveal = staggering ? revealFactor(p, elapsed) : swimAtlas ? 1 : 0
+          if (p.mesh) p.mesh.visible = reveal > 0
+          // Nothing reads a swimmer nobody can see: the nameplate and the ray both skip
+          // meshes that are not visible, so posing one would only warm unread numbers.
+          if (reveal <= 0) continue
           const bob = p.state === 'swimming' && !stillness ? Math.sin(p.phase) * (p.tier === 0 ? 3.5 : 2.2) : 0
           const mode = p.state === 'returning' ? 'stand' : (p.tier === 0 ? 'float' : 'swim')
-          applySwimmerPose(p, toWorldX(p.x), toWorldY(p.y + bob), p.worldZ, p.baseHeight, mode)
+          applySwimmerPose(p, toWorldX(p.x), toWorldY(p.y + bob), p.worldZ, p.baseHeight, mode, reveal)
         }
       }
 
@@ -608,6 +654,8 @@ export function createAquariumStage(canvas, atlas, snapshot, {
       ndc.set((px / AQUARIUM_WIDTH) * 2 - 1, -(py / AQUARIUM_HEIGHT) * 2 + 1)
       raycaster.setFromCamera(ndc, camera)
       visibleQuads.length = 0
+      // Three tests only layers when raycasting, never visible, so hidden quads are hit
+      // unless they are filtered out here.
       for (const quad of swimmerGroup.children) if (quad.visible) visibleQuads.push(quad)
       const peopleHits = raycaster.intersectObjects(visibleQuads, false)
       if (peopleHits.length) return { kind: 'person', index: peopleHits[0].object.userData.swimmerIndex }
