@@ -304,8 +304,11 @@ export function createGraduationScenes({ onMember, onHouse, onReview, onNavigate
       else stageHost.prepend(stageState)
     }
     activateStory(view, panel, ready)
+    // The import needs no release data, so it is not gated on `ready`: waiting for the
+    // snapshot left the request idle for a whole round trip, at startup and on every
+    // navigation to a scene whose module has not been fetched yet.
+    if (view !== 'community' && !factories.has(view)) loadView(view)
     const pendingView = ready && view !== 'community' && !stories.has(view)
-    if (pendingView && !factories.has(view)) loadView(view)
     const failed = pendingView && errors.has(view)
     const notice = empty ? copy.empty : visualMessage || (pendingView ? (failed ? copy.viewUnavailable : copy.loadingView) : '')
     stageState.hidden = !notice

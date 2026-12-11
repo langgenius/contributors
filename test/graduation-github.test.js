@@ -7,6 +7,15 @@ import { graduationGithub } from '../src/graduation-github.js'
 import { getGraduationPhoto } from '../src/graduation-history.js'
 import { getGraduationMerges } from '../src/graduation-merges.js'
 
+// D1 takes ?NNN placeholders with the same positional bind list as bare ?, repeating a value
+// wherever its index appears. node:sqlite treats ?NNN as a named parameter instead, so expand
+// them back to bare ? and bind the matching value per occurrence.
+const d1Statement = (sql, query, args) => {
+  const order = []
+  const text = query.replace(/\?(\d+)/g, (_, index) => (order.push(Number(index) - 1), '?'))
+  return { statement: sql.prepare(text), values: order.length ? order.map(i => args[i]) : args }
+}
+
 const repository = 'langgenius/dify'
 const entry = { tag: '1.1.0', base: '1.0.0', publishedAt: '2026-01-01', updatedAt: '2026-01-01', prs: [] }
 
@@ -36,8 +45,8 @@ test('catalog, different photos, and merge history share upstream cooldown witho
     sql.exec(readFileSync(new URL('../migrations/' + name + '.sql', import.meta.url), 'utf8'))
   }
   const DB = { prepare: query => ({ bind: (...args) => ({
-    first: () => sql.prepare(query).get(...args) || null,
-    run: () => sql.prepare(query).run(...args)
+    first: () => { const { statement, values } = d1Statement(sql, query, args); return statement.get(...values) || null },
+    run: () => { const { statement, values } = d1Statement(sql, query, args); return statement.run(...values) }
   }) }) }
   const env = { DB, SOURCE_REPOSITORY: repository }
   let clock = Date.now(), calls = 0
