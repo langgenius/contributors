@@ -16,7 +16,7 @@
     "dev:worker": "wrangler dev --local"
   },
   "dependencies": {
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "vite": "^8.4.0",
